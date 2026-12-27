@@ -32,7 +32,20 @@ public partial class Cinderwatch
     private void PrepareDemo()
     {
         sound.Mute(true);
-        if (capture != null) RenderingServer.FramePostDraw += Capture;
+        if (capture != null)
+        {
+            var args = OS.GetCmdlineUserArgs();
+            int index = Array.IndexOf(args,"--speed");
+            if (index >= 0 && index+1 < args.Length && int.TryParse(args[index+1],out int percent))
+            {
+                int speed = Array.IndexOf(Preferences.Speeds,percent);
+                if (speed >= 0) prefs.Speed = speed;
+            }
+            if (Array.IndexOf(args,"--large") >= 0) prefs.Large = true;
+            if (Array.IndexOf(args,"--economy") >= 0) prefs.Quality = 0;
+            ApplyPreferences();
+            RenderingServer.FramePostDraw += Capture;
+        }
         if (verify || pose == "day" || checkDisplay) return;
         if (pose == "countdown")
         {
@@ -378,6 +391,7 @@ public partial class Cinderwatch
         Require(!paused && page == Page.Closed,"Resume from options");
         LoadSlot(0,true);
         Require(game.Gold == 180,"New run resets layout");
+        CheckFieldIntent();
         Require(Words.Missing.Count == 0,"Missing translation");
     }
 
@@ -391,6 +405,7 @@ public partial class Cinderwatch
         var original = prefs;
         prefs = new Preferences { Spanish = original.Spanish, Large = original.Large, Contrast = false };
         ApplyPreferences();
+        CheckOptionIntent();
         void SelectTab(int index)
         {
             ShowPage(Page.Options,index);

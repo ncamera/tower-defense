@@ -4,9 +4,17 @@ using System;
 using System.Collections.Generic;
 using Vec = System.Numerics.Vector2;
 
+internal readonly record struct CombatClock(int SpeedPercent)
+{
+    // Combat advances by SpeedPercent hundredths of a tick per physics step.
+    internal float Seconds(int ticks) => ticks * 100f / (60 * SpeedPercent);
+    internal float Countdown(int ticks) => MathF.Ceiling(Seconds(ticks) * 10) / 10;
+}
+
 // The attack previews share the simulation's angular and width constants.
 internal partial class SiegeFx : Control
 {
+    internal CombatClock Clock { get; set; } = new(100);
     private readonly record struct Trace(Vec A, Vec B, Gear Tool, bool Bounce, float Life, float End);
     private readonly record struct Burst(Vec Center, float End);
     private readonly record struct Pop(Vec Start, float Offset, int Count, float End);
@@ -164,7 +172,7 @@ internal partial class SiegeFx : Control
         if (refundEnd > now && game.Phase == Stage.Night)
         {
             float a = (refundEnd - now) / 1.15f;
-            Label(new(415, 575 + (reduced ? 0 : a * 12)), Words.T("hud.effect.refund", refundTicks / 60f), Ivory, a);
+            Label(new(415, 575 + (reduced ? 0 : a * 12)), Words.T("hud.effect.refund", Clock.Seconds(refundTicks)), Ivory, a);
         }
         foreach (var b in bits) DrawFleck(b);
         foreach (var pop in pops)
@@ -204,7 +212,7 @@ internal partial class SiegeFx : Control
             DrawCircle(dot, 3, Gold, true, -1, true);
         }
         string text = Words.T(heavies == 1 ? "hud.effect.heavy_one" : "hud.effect.heavy_other",
-            heavies, game.BonusTicks(heavies) / 60f);
+            heavies, Clock.Seconds(game.BonusTicks(heavies)));
         int size = LargeText ? 20 : 17;
         float width = caption.GetStringSize(text, fontSize: size).X + 24;
         float x = Mathf.Clamp(pos.X - width / 2, 5, 1275 - width);

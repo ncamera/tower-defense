@@ -11,6 +11,7 @@ public partial class SiegeHud : Control
     public bool Hints { get; set; } = true;
     public Vector2 Pointer { get; set; }
     internal FrameMeter? Meter { get; set; }
+    internal CombatClock Clock { get; set; } = new(100);
     private Color Ink => HighContrast ? Colors.Black : new(0x182336ffu);
     private Color Paper => HighContrast ? Colors.White : new(0xf2e5c9ffu);
     private Color Pale => HighContrast ? Colors.White : new(0xfff8e7ffu);
@@ -22,7 +23,7 @@ public partial class SiegeHud : Control
         ActionBox = new(1000, 634, 260, 72), AimMode = new(828, 634, 158, 72),
         Cancel = new(853, 598, 116, 29), BookButton = new(935, 14, 174, 48),
         ReturnButton = new(962, 603, 263, 64), Editions = new(68, 603, 269, 64),
-        Purchase = new(979, 477, 229, 54);
+        Purchase = new(979, 477, 229, 54), ProofBanner = new(501, 85, 278, 30);
     private static Rect2 Card(int i) => new(20 + i * 202, 634, 190, 72);
     private static Rect2 ProofCard(int i) => new(335 + i * 205, 84, 198, 52);
     private static Rect2 NodeBox(int i)
@@ -85,11 +86,12 @@ public partial class SiegeHud : Control
                 if (NodeBox(i).HasPoint(pos)) return i + 20;
             return -1;
         }
-        if (ActionBox.HasPoint(pos)) return 5;
+        if (ActionBox.HasPoint(pos)) return aimPad >= 0 ? -1 : 5;
+        if (battle.Phase == Stage.Night && battle.Proof > 0 && ProofBanner.Grow(2).HasPoint(pos)) return -1;
         if (battle.Phase == Stage.Day)
         {
             for (int i = 0; i < 4; i++)
-                if (Card(i).HasPoint(pos)) return i + 1;
+                if (Card(i).HasPoint(pos)) return i == 3 && battle.Night == 3 ? -1 : i + 1;
             if (aimPad >= 0 && Cancel.HasPoint(pos)) return 13;
             if (AimMode.HasPoint(pos) && selected != Gear.Mill) return 12;
             if (battle.Night > 1)
@@ -99,7 +101,7 @@ public partial class SiegeHud : Control
                 if (new Rect2(159, 82, 790, 56).HasPoint(pos)) return -1;
             }
         }
-        return paused || pos.Y >= 598 || pos.Y < 80 ? -1 : 0;
+        return paused || pos.Y >= 596 || pos.Y < 80 ? -1 : 0;
     }
 
     public void Display(Siege s, Gear selected, int hoverPad, int aimPad, bool sweep, bool paused,
@@ -225,12 +227,11 @@ public partial class SiegeHud : Control
             1 => T(Owned(1) ? "hud.hint.type_upgraded" : "hud.hint.type"),
             2 => T("hud.hint.shears"),
             3 => T("hud.hint.wax"),
-            4 when battle.Night == 3 => T("hud.hint.final_night"),
             4 => T("hud.hint.press", Siege.MillBonus),
             9 => T("hud.hint.workshop"),
             12 => T(sweep ? "hud.hint.fixed" : "hud.hint.sweep"),
-            >= 14 and <= 16 => T(Defense.PrintTree.ProofEffects[hover - 13]),
-            0 when battle.Night == 3 && press && !occupied => T("hud.hint.final_night"),
+            >= 14 and <= 16 => ProofEffect(hover - 13),
+            _ when battle.Night == 3 && Card(3).HasPoint(Pointer) => T("hud.hint.final_night"),
             _ => T(help)
         });
         if (aiming)
@@ -246,6 +247,13 @@ public partial class SiegeHud : Control
             bool active = selected == gear;
             int price = Siege.Cost(gear);
             float x = box.Position.X, y = box.Position.Y;
+            if (gear == Gear.Mill && battle.Night == 3)
+            {
+                Emblem(i, x + 28, y + 35, Faded, Faded, Paper, .91f);
+                Text(x + 56, y + 30, T(Tools[i]), 19, Faded, max: 125);
+                Text(x + 56, y + 56, T("hud.trait.closed"), 15, Faded, max: 125);
+                continue;
+            }
             Color face = Surface(box, i + 1, active);
             Color letters = active ? Pale : Ink;
             Emblem(i, x + 28, y + 35, letters, active ? Gold : Rust, face, .91f);
@@ -267,6 +275,10 @@ public partial class SiegeHud : Control
         ActionButton();
     }
 
+    private string ProofEffect(int proof) => proof == 3 && Clock.SpeedPercent != 100
+        ? T("hud.proof.night_shift_time", Clock.Seconds(180))
+        : T(Defense.PrintTree.ProofEffects[proof]);
+
     private void Proofs()
     {
         Block(new(159, 84, 170, 52), Ink, Ink, false);
@@ -279,7 +291,7 @@ public partial class SiegeHud : Control
             bool active = battle.Proof == i + 1;
             Surface(box, i + 14, active);
             Text(x, 105, T(Defense.PrintTree.ProofNames[i + 1]), 16, active ? Pale : Ink, true, max: 182);
-            Text(x, 126, T(Defense.PrintTree.ProofEffects[i + 1]), 14, active ? Pale : Ink, true, max: 187);
+            Text(x, 126, ProofEffect(i + 1), 14, active ? Pale : Ink, true, max: 187);
         }
     }
 
@@ -294,7 +306,7 @@ public partial class SiegeHud : Control
         Eye(353, 668, Pale, strikeReady ? Rust : Faded, 1 + Pop(readyPulse) * .05f);
         Tag(397, 655, T("hud.seal.title"), Faded, max: 90);
         Bar(502, 646, 172, 1 - (float)battle.StrikeLeft / battle.StrikeTicks, strikeReady ? Blue : Rust);
-        Text(397, 681, strikeReady ? T("hud.seal.ready") : T("hud.seal.recharge", battle.StrikeLeft / 60f),
+        Text(397, 681, strikeReady ? T("hud.seal.ready") : T("hud.seal.recharge", Clock.Countdown(battle.StrikeLeft)),
             19, strikeReady ? Blue : Ink, max: 290);
         Text(397, 704, T("hud.seal.hint"), 14, Faded, max: 290);
         Cut(706, 643, 707, 695, Light);
@@ -305,7 +317,7 @@ public partial class SiegeHud : Control
             damage > 0 ? Rust : Blue, max: 239);
         if (battle.Proof > 0)
         {
-            Block(new(501, 85, 278, 30), Ink, Ink, false);
+            Block(ProofBanner, Ink, Ink, false);
             Tag(640, 105, T("hud.proof.active", T(Defense.PrintTree.ProofNames[battle.Proof]).ToUpper(Culture)), Gold, true, 262);
         }
         ActionButton();
@@ -314,6 +326,11 @@ public partial class SiegeHud : Control
     private void ActionButton()
     {
         bool day = battle.Phase == Stage.Day;
+        if (day && aimPad >= 0)
+        {
+            Text(ActionBox.GetCenter().X, 677, T("hud.action.aim_first"), 18, Faded, true, max: 240);
+            return;
+        }
         bool noProof = day && battle.Night > 1 && battle.Proof == 0;
         Surface(ActionBox, 5, primary: day);
         if (!day)

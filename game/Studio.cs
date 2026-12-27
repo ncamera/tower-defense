@@ -9,7 +9,7 @@ internal enum RowStyle { Link, Primary, Slot, Tab, Option, Return, Danger }
 internal partial class Studio : Control
 {
     private sealed record Row(Rect2 Box, string Label, string Value, RowStyle Style, Action<int>? Act, int Bar,
-        Action<float>? Slide);
+        Action<float>? Slide, string Constraint);
     private readonly List<Row> rows = new();
     private Page page;
     private int focused, hovered = -1, section;
@@ -38,6 +38,13 @@ internal partial class Studio : Control
     internal bool HasStatus => status.Length != 0;
     public bool PreviewPen { get; set; }
     public bool Dragging => dragging >= 0;
+
+    public void UpdateCountdown(string text)
+    {
+        subtitle = text;
+        QueueRedraw();
+    }
+
     public void Begin(Page next, Preferences settings, string heading, string info, int tab)
     {
         page = next;
@@ -52,8 +59,8 @@ internal partial class Studio : Control
     }
 
     public void Add(Rect2 box, string label, Action<int>? onPress, RowStyle style = RowStyle.Link,
-        string value = "", int bar = -1, Action<float>? slide = null)
-        => rows.Add(new(box, label, value, style, onPress, bar, slide));
+        string value = "", int bar = -1, Action<float>? slide = null, string constraint = "")
+        => rows.Add(new(box, label, value, style, onPress, bar, slide, constraint));
 
     public void End(int index, string note)
     {
@@ -89,7 +96,15 @@ internal partial class Studio : Control
         if (changed) QueueRedraw();
         return changed && id >= 0;
     }
-    public bool ActiveAt(Vector2 pos) => Hit(pos) >= 0;
+    // Labels focus the row for keyboard editing. Only controls have a hand cursor.
+    private static bool LabelAt(Row row, float x) =>
+        row.Style == RowStyle.Option && x < row.Box.End.X - 292;
+
+    public bool ActiveAt(Vector2 pos)
+    {
+        int id = Hit(pos);
+        return id >= 0 && !LabelAt(rows[id],pos.X);
+    }
 
     public void EndDrag() => dragging = -1;
     private void Drag(float x)
@@ -117,22 +132,30 @@ internal partial class Studio : Control
         if (id < 0) return false;
         focused = id;
         Row row = rows[id];
+        if (LabelAt(row,pos.X))
+        {
+            pointer = false;
+            hovered = -1;
+            QueueRedraw();
+            return false;
+        }
         if (row.Slide != null && pos.X >= row.Box.End.X - 245 && pos.X <= row.Box.End.X - 107)
         {
             dragging = id;
             Drag(pos.X);
             return true;
         }
-        int step = row.Style == RowStyle.Option && pos.X < row.Box.End.X - 140 ? -1 : 1;
+        // The left chevron alone steps backward. A value click advances.
+        int step = row.Style == RowStyle.Option && pos.X < row.Box.End.X - 248 ? -1 : 1;
         row.Act!(step);
         return true;
     }
 
     public bool Navigate(Key key, bool reverse)
     {
-        EndDrag();
         if (key is not (Key.Up or Key.Down or Key.Left or Key.Right or Key.Tab or
             Key.Enter or Key.KpEnter or Key.Space)) return false;
+        EndDrag();
         bool restoreFocus = pointer && key is Key.Enter or Key.KpEnter or Key.Space;
         pointer = false;
         hovered = -1;
@@ -206,6 +229,13 @@ internal partial class Studio : Control
         }
         if (r.Style == RowStyle.Option)
         {
+            if (!active)
+            {
+                Text(x+16,y-2,r.Label,17,text,w-308);
+                Text(x+16,y+17,r.Constraint,14,text,w-308);
+                Text(right-292,y+7,r.Value,17,text,280,strong,HorizontalAlignment.Center);
+                return;
+            }
             Text(x+16,y+7,r.Label,19,text,w-308);
             if (r.Bar >= 0)
             {

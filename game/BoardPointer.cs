@@ -17,9 +17,28 @@ internal partial class BoardPointer : Control
 
     private struct MotionState
     {
-        public bool Requested;
+        public bool Requested { get; private set; }
         public Vector2 Point;
+        private bool placed;
         public Vector2 Resolve(Vector2 native) => Requested ? Point : native;
+
+        public void Configure(bool custom, bool playing, Vector2 native)
+        {
+            if (!custom) placed = false;
+            Requested = custom && playing;
+            if (Requested && !placed)
+            {
+                Point = native.Clamp(Vector2.Zero,LastPixel);
+                placed = true;
+            }
+        }
+
+        public void ResetPosition()
+        {
+            // A retry can start from the result screen with capture still active.
+            placed = Requested;
+            if (Requested) Point = new Vector2(640,360);
+        }
 
         // ScreenRelative is already an unscaled displacement. Keep fractions
         // even when the renderer snaps a Control to the nearest screen pixel.
@@ -55,15 +74,20 @@ internal partial class BoardPointer : Control
         ZIndex = 100;
     }
 
+    public void ResetPosition()
+    {
+        pen.ResetPosition();
+        if (pen.Requested) Position = pen.Point;
+    }
+
     public void Configure(Preferences settings, bool playing)
     {
         prefs = settings;
-        bool custom = playing && prefs.CustomPointer && DisplayServer.GetName() != "headless";
-        if (custom && !pen.Requested)
-            Position = pen.Point = GetViewport().GetMousePosition().Clamp(Vector2.Zero,LastPixel);
-        pen.Requested = custom;
+        pen.Configure(prefs.CustomPointer,playing && DisplayServer.GetName() != "headless",
+            GetViewport().GetMousePosition());
         if (pen.Requested)
         {
+            Position = pen.Point;
             Scale = Vector2.One * (prefs.CursorSize / 100f);
             Capture();
         }
@@ -102,7 +126,7 @@ internal partial class BoardPointer : Control
 
     public void Shutdown()
     {
-        pen.Requested = false;
+        pen.Configure(false,false,Vector2.Zero);
         Release();
     }
 
@@ -171,7 +195,7 @@ internal partial class BoardPointer : Control
         cursor.Move(travel,test,false);
         if (cursor.Resolve(native) != native || cursor.Point != center)
             throw new InvalidOperationException("Native cursor used virtual travel.");
-        cursor.Requested = true;
+        cursor.Configure(true,true,center);
         cursor.Move(travel,test,false);
         if (!cursor.Resolve(native).IsEqualApprox(new(690,510)))
             throw new InvalidOperationException("Board cursor gain failed.");
@@ -191,9 +215,21 @@ internal partial class BoardPointer : Control
         for (int i=0; i<8; i++) cursor.Move(Vector2.One,test,true);
         if (cursor.Resolve(native) != Vector2.One)
             throw new InvalidOperationException("Small mouse movements lost fractional travel.");
-        cursor.Requested = false;
+        cursor.Configure(true,false,native);
         if (cursor.Resolve(native) != native)
             throw new InvalidOperationException("Menu did not regain the native cursor.");
+        cursor.Configure(true,false,center);
+        cursor.Configure(true,true,native);
+        if (cursor.Resolve(native) != Vector2.One)
+            throw new InvalidOperationException("Resuming from options moved the pen.");
+        cursor.Configure(false,false,center);
+        cursor.Configure(true,true,native);
+        if (cursor.Point != native)
+            throw new InvalidOperationException("Changing pointer mode kept a stale position.");
+        cursor.ResetPosition();
+        cursor.Configure(true,true,center);
+        if (cursor.Point != center)
+            throw new InvalidOperationException("Position leaked between runs.");
         var gate = new FocusGate();
         gate.Leave();
         if (!gate.BlockPress(1)) throw new InvalidOperationException("Inactive input was accepted.");

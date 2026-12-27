@@ -9,6 +9,9 @@ public partial class Cinderwatch
     private bool oldFullscreen;
     private bool sliderDirty;
     private Vector2I oldSize, oldPosition;
+    private readonly record struct RenderSettings(int Scale,int Aa,int Quality,int Shadows,int Limit,bool Vsync);
+    private RenderSettings? appliedRender;
+    private int renderChanges;
 
     private void ApplyMute() => sound.Mute(prefs.Muted || automated && !reel || background && prefs.MuteBackground);
 
@@ -36,7 +39,8 @@ public partial class Cinderwatch
         world.Brightness = prefs.Brightness / 100f;
         world.ImpactLights = prefs.AllowLight();
         fx.ShowCounts = prefs.ShowCounts;
-        fx.Trails = prefs.Trails && prefs.ParticleBudget() > 0;
+        fx.ParticleLimit = prefs.ParticleBudget();
+        fx.Trails = prefs.Trails && fx.ParticleLimit > 0;
         fx.ImpactScale = prefs.ImpactScale / 100f;
         if (initial && !Isolated) ApplyWindow();
         ApplyQuality();
@@ -44,17 +48,22 @@ public partial class Cinderwatch
 
     private void ApplyQuality()
     {
-        var viewport = GetViewport();
-        viewport.Scaling3DScale = prefs.EffectiveScale() / 100f;
-        viewport.Msaa3D = (Viewport.Msaa)prefs.EffectiveAA();
-        world.Quality(prefs.Quality,prefs.EffectiveShadows());
-        fx.ParticleLimit = prefs.ParticleBudget();
+        var next = new RenderSettings(prefs.EffectiveScale(),prefs.EffectiveAA(),prefs.Quality,
+            prefs.EffectiveShadows(),prefs.Limit,prefs.Vsync);
+        var old = appliedRender;
+        if (next == old) return;
+        if (next.Scale != old?.Scale) GetViewport().Scaling3DScale = next.Scale / 100f;
+        if (next.Aa != old?.Aa) GetViewport().Msaa3D = (Viewport.Msaa)next.Aa;
+        if (next.Quality != old?.Quality || next.Shadows != old?.Shadows)
+            world.Quality(next.Quality,next.Shadows);
         if (!automated || measuring)
         {
-            Engine.MaxFps = prefs.Limit;
-            if (DisplayServer.GetName() != "headless")
-                DisplayServer.WindowSetVsyncMode(prefs.Vsync ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
+            if (next.Limit != old?.Limit) Engine.MaxFps = next.Limit;
+            if (next.Vsync != old?.Vsync && DisplayServer.GetName() != "headless")
+                DisplayServer.WindowSetVsyncMode(next.Vsync ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
         }
+        appliedRender = next;
+        renderChanges++;
     }
 
     private void SavePreferences()
@@ -92,11 +101,23 @@ public partial class Cinderwatch
         oldPosition = GetWindow().Position;
         oldSize = GetWindow().Size;
         if (mode) prefs.Fullscreen = !prefs.Fullscreen;
-        else prefs.Resolution = Cycle(Math.Min(prefs.Resolution,WindowSizes()-1),direction,WindowSizes());
+        else prefs.Resolution = NextResolution(oldSize.X,direction,WindowSizes());
         focusBefore = studio.Focus;
         displayTime = 12;
         ApplyWindow();
         ShowPage(Page.Display);
+    }
+
+    // A manually resized window may be between presets or outside the list.
+    private static int NextResolution(int width,int direction,int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            int index = direction > 0 ? i : count - i - 1;
+            if (direction > 0 ? Preferences.Widths[index] > width : Preferences.Widths[index] < width)
+                return index;
+        }
+        return direction > 0 ? 0 : count - 1;
     }
 
     private int WindowSizes()
@@ -161,19 +182,20 @@ public partial class Cinderwatch
             SavePreferences();
             ShowPage(Page.Options,studio.Focus);
         }
-        void Option(string name,string value,Action<int>? action,int bar=-1,bool display=false,Action<float>? slide=null)
+        void Option(string name,string value,Action<int> action,int bar=-1,bool display=false,
+            Action<float>? slide=null,string? blocked=null)
         {
-            studio.Add(new(446,y,703,47),T(name),action == null ? null : step=>{
+            studio.Add(new(446,y,703,47),T(name),blocked != null ? null : step=>{
                 action(step);
                 if (!display) Changed();
-            },RowStyle.Option,value,bar,slide);
+            },RowStyle.Option,blocked == null || display ? value : T("menu.options.saved",value),
+                bar,slide,blocked == null ? "" : T(blocked));
             y+=56;
         }
-        void Toggle(string name,bool current,Action change,bool enabled=true) =>
-            Option(name,T(enabled && current ? "menu.options.on" : "menu.options.off"),enabled ? _=>change() : null);
-        void Level(string name,int current,Action<int> set,int min=0,int max=100,bool enabled=true)
+        void Toggle(string name,bool current,Action change,string? blocked=null) =>
+            Option(name,T(current ? "menu.options.on" : "menu.options.off"),_=>change(),blocked:blocked);
+        void Level(string name,int current,Action<int> set,int min=0,int max=100,string? blocked=null)
         {
-            if (!enabled) { Option(name,T("menu.options.off"),null); return; }
             Option(name,Percent(current),d=>set(Math.Clamp(current+d*5,min,max)),
                 (current-min)*100/(max-min),slide:ratio=>{
                     int next = min + Mathf.RoundToInt(ratio*(max-min)/5)*5;
@@ -183,9 +205,12 @@ public partial class Cinderwatch
                     ApplyPreferences();
                     sliderDirty = true;
                     ShowPage(Page.Options,studio.Focus);
-                });
+                },blocked:blocked);
         }
         string Auto(bool automatic,string value) => automatic ? T("menu.render.auto",value) : value;
+        string? motion = prefs.Reduced ? "menu.lock.motion" : null;
+        string? particles = motion ?? (prefs.LowFlash ? "menu.lock.flash" :
+            prefs.Quality == 0 ? "menu.lock.economy" : null);
 
         switch(tab)
         {
@@ -193,17 +218,21 @@ public partial class Cinderwatch
                 Option("menu.options.language",T(prefs.Spanish ? "menu.options.spanish" : "menu.options.english"),_=>prefs.Spanish=!prefs.Spanish);
                 Option("menu.game.speed",Percent(Preferences.Speeds[prefs.Speed]),d=>prefs.Speed=Cycle(prefs.Speed,d,Preferences.Speeds.Length));
                 Toggle("menu.game.focus",prefs.FocusPause,()=>prefs.FocusPause=!prefs.FocusPause);
-                Toggle("menu.game.sweep",prefs.Sweep,()=>prefs.Sweep=!prefs.Sweep);
+                Toggle("menu.game.sweep",prefs.Sweep,()=>{
+                    prefs.Sweep = !prefs.Sweep;
+                    ApplySweepDefault(prefs.Sweep);
+                });
                 Toggle("menu.game.hints",prefs.Hints,()=>prefs.Hints=!prefs.Hints);
                 Toggle("menu.game.counts",prefs.ShowCounts,()=>prefs.ShowCounts=!prefs.ShowCounts);
                 break;
             case MouseTab:
+                string? system = prefs.CustomPointer ? null : "menu.lock.pointer";
                 Option("menu.mouse.mode",T(prefs.CustomPointer ? "menu.mouse.custom" : "menu.mouse.native"),_=>prefs.CustomPointer=!prefs.CustomPointer);
-                Level("menu.mouse.x",prefs.SensitivityX,v=>prefs.SensitivityX=v,25,200,prefs.CustomPointer);
-                Level("menu.mouse.y",prefs.SensitivityY,v=>prefs.SensitivityY=v,25,200,prefs.CustomPointer);
-                Level("menu.mouse.precision",prefs.Precision,v=>prefs.Precision=v,10,90,prefs.CustomPointer);
-                Level("menu.mouse.size",prefs.CursorSize,v=>prefs.CursorSize=v,75,200,prefs.CustomPointer);
-                Toggle("menu.mouse.invert",prefs.InvertY,()=>prefs.InvertY=!prefs.InvertY,prefs.CustomPointer);
+                Level("menu.mouse.x",prefs.SensitivityX,v=>prefs.SensitivityX=v,25,200,system);
+                Level("menu.mouse.y",prefs.SensitivityY,v=>prefs.SensitivityY=v,25,200,system);
+                Level("menu.mouse.precision",prefs.Precision,v=>prefs.Precision=v,10,90,system);
+                Level("menu.mouse.size",prefs.CursorSize,v=>prefs.CursorSize=v,75,200,system);
+                Toggle("menu.mouse.invert",prefs.InvertY,()=>prefs.InvertY=!prefs.InvertY,system);
                 studio.Add(new(446,y,703,47),T("menu.mouse.reset"),_=>{
                     prefs.CustomPointer = prefs.InvertY = false;
                     prefs.SensitivityX = prefs.SensitivityY = 70;
@@ -225,7 +254,8 @@ public partial class Cinderwatch
                 Option("menu.graphics.display",T(prefs.Fullscreen ? "menu.graphics.fullscreen" : "menu.graphics.windowed"),d=>PreviewDisplay(true,d),display:true);
                 Vector2I size = GetWindow().Size;
                 Option("menu.graphics.size",prefs.Fullscreen ? T("menu.graphics.native") : T("menu.graphics.dimensions",size.X,size.Y),
-                    prefs.Fullscreen || WindowSizes()==1 ? null : d=>PreviewDisplay(false,d),display:true);
+                    d=>PreviewDisplay(false,d),display:true,blocked:prefs.Fullscreen ? "menu.lock.fullscreen" :
+                    WindowSizes()==1 ? "menu.lock.size" : null);
                 Toggle("menu.graphics.sync",prefs.Vsync,()=>prefs.Vsync=!prefs.Vsync);
                 Option("menu.graphics.limit",prefs.Limit==0 ? T("menu.graphics.unlimited") : T("menu.graphics.rate",prefs.Limit),
                     d=>prefs.Limit=Preferences.Limits[Cycle(Array.IndexOf(Preferences.Limits,prefs.Limit),d,Preferences.Limits.Length)]);
@@ -246,16 +276,18 @@ public partial class Cinderwatch
                 Option("menu.render.shadows",Auto(prefs.ShadowLevel<0,shadows),d=>prefs.ShadowLevel=Cycle(prefs.ShadowLevel+1,d,4)-1);
                 string aa=prefs.EffectiveAA()==0 ? T("menu.options.off") : T("menu.render.samples",1 << prefs.EffectiveAA());
                 Option("menu.render.aa",Auto(prefs.Antialiasing<0,aa),d=>prefs.Antialiasing=Cycle(prefs.Antialiasing+1,d,5)-1);
-                Level("menu.graphics.particles",prefs.Particles,v=>prefs.Particles=v,enabled:prefs.Quality>0 && !prefs.Reduced && !prefs.LowFlash);
+                Level("menu.graphics.particles",prefs.Particles,v=>prefs.Particles=v,blocked:particles);
                 Toggle("menu.render.lights",prefs.ImpactLights,()=>prefs.ImpactLights=!prefs.ImpactLights,
-                    !prefs.Contrast && !prefs.LowFlash && !prefs.Reduced && prefs.Quality>0);
+                    particles ?? (prefs.Contrast ? "menu.lock.contrast" : null));
                 break;
             case ImpactTab:
                 Level("menu.impact.marks",prefs.ImpactScale,v=>prefs.ImpactScale=v,50,150);
-                Level("menu.impact.recoil",prefs.Recoil,v=>prefs.Recoil=v,enabled:!prefs.Reduced);
-                Toggle("menu.impact.trails",prefs.Trails,()=>prefs.Trails=!prefs.Trails,prefs.ParticleBudget()>0);
-                Toggle("menu.access.shake",prefs.Shake,()=>prefs.Shake=!prefs.Shake,!prefs.Reduced);
-                Level("menu.impact.strength",prefs.ShakeStrength,v=>prefs.ShakeStrength=v,enabled:!prefs.Reduced && prefs.Shake);
+                Level("menu.impact.recoil",prefs.Recoil,v=>prefs.Recoil=v,blocked:motion);
+                Toggle("menu.impact.trails",prefs.Trails,()=>prefs.Trails=!prefs.Trails,
+                    particles ?? (prefs.ParticleBudget() == 0 ? "menu.lock.particles" : null));
+                Toggle("menu.access.shake",prefs.Shake,()=>prefs.Shake=!prefs.Shake,motion);
+                Level("menu.impact.strength",prefs.ShakeStrength,v=>prefs.ShakeStrength=v,
+                    blocked:motion ?? (!prefs.Shake ? "menu.lock.shake" : null));
                 break;
             case AccessTab:
                 Toggle("menu.access.text",prefs.Large,()=>prefs.Large=!prefs.Large);

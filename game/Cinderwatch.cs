@@ -11,6 +11,13 @@ public partial class Cinderwatch : Node3D
     private bool paused, sweep;
     private Gear selected = Gear.Repeater;
     private int aim = -1, lastHover;
+    // Editing borrows the gun's controls without overwriting the next build.
+    private bool editingSweep;
+    private float previewAngle;
+    private bool Editing => aim >= 0 && game.Buildings[aim] != Gear.Empty;
+    private Gear ActiveTool => Editing ? game.Buildings[aim] : selected;
+    private bool ActiveSweep => Editing ? editingSweep : sweep;
+    private void ApplySweepDefault(bool enabled) => sweep = enabled;
     private float shake, noticeLeft;
     private string notice = "";
     private readonly (Gear gear, float angle, bool sweep)[] opening = new (Gear, float, bool)[Siege.Pads.Length];
@@ -69,6 +76,7 @@ public partial class Cinderwatch : Node3D
         if (what == NotificationApplicationFocusOut || what == NotificationApplicationFocusIn)
         {
             background = what == NotificationApplicationFocusOut;
+            if (background) studio.EndDrag();
             ApplyMute();
         }
         if (what == NotificationApplicationFocusOut && prefs.FocusPause &&
@@ -95,6 +103,7 @@ public partial class Cinderwatch : Node3D
 
     private void ResetRun()
     {
+        pointer.ResetPosition();
         hud.Book = false;
         hud.Cleared = profile.Cleared;
         hud.NextEdition = Math.Clamp(hud.NextEdition, 1, Math.Min(Defense.PrintTree.MaxEdition, profile.Cleared + 1));
@@ -153,8 +162,19 @@ public partial class Cinderwatch : Node3D
     {
         if (aim < 0) return 0;
         Vec d = cursor - Siege.Pads[aim];
-        if (d.LengthSquared() < .2f) d = -Siege.Pads[aim];
+        if (d.LengthSquared() < .2f)
+        {
+            if (Editing) return game.Aim[aim];
+            d = -Siege.Pads[aim];
+        }
         return MathF.Atan2(d.Y, d.X);
+    }
+
+    private float PreviewAngle(Vec cursor, bool onField)
+    {
+        if (aim < 0) return 0;
+        if (onField) previewAngle = Direction(cursor);
+        return previewAngle;
     }
 
     private void Cancel()
@@ -234,14 +254,29 @@ public partial class Cinderwatch : Node3D
             noticeLeft = 0;
             if (id is >= 1 and <= 4)
             {
+                if (id == (int)Gear.Mill && game.Night == 3)
+                {
+                    Say(T("hud.hint.final_night"));
+                    sound.Play(Cue.Denied);
+                    return;
+                }
                 aim = -1;
                 selected = (Gear)id;
                 sound.Play(Cue.Select, .91f + .05f * id);
             }
-            if (id == 12 && selected != Gear.Mill) { sweep = !sweep; sound.Play(Cue.Select); }
+            if (id == 12 && ActiveTool != Gear.Mill)
+            {
+                if (Editing) editingSweep = !editingSweep;
+                else sweep = !sweep;
+                sound.Play(Cue.Select);
+            }
             if (id == 13) Cancel();
-            if (id is >= 14 and <= 16 && game.SetProof(id - 13))
-                sound.Play(Cue.Upgrade, 1 + .05f * (id - 14));
+            if (id is >= 14 and <= 16)
+            {
+                int next = game.Proof == id - 13 ? 0 : id - 13;
+                if (game.SetProof(next))
+                    sound.Play(next == 0 ? Cue.Cancel : Cue.Upgrade, 1 + .05f * (id - 14));
+            }
         }
     }
 
@@ -288,7 +323,13 @@ public partial class Cinderwatch : Node3D
             if (pad < 0) { Say(T("menu.notice.site")); return; }
             var existing = game.Buildings[pad];
             if (existing == Gear.Mill) { Say(T("menu.notice.sell")); return; }
-            if (existing != Gear.Empty) { selected = existing; sweep = game.Sweep[pad]; }
+            if (existing != Gear.Empty) editingSweep = game.Sweep[pad];
+            else if (game.Night == 3 && selected == Gear.Mill)
+            {
+                Say(T("hud.hint.final_night"));
+                sound.Play(Cue.Denied);
+                return;
+            }
             else if (game.Gold < Siege.Cost(selected))
             {
                 sound.Play(Cue.Denied);
@@ -296,9 +337,10 @@ public partial class Cinderwatch : Node3D
                 return;
             }
             aim = pad;
-            if (selected != Gear.Mill) { sound.Play(Cue.Select); return; }
+            previewAngle = Direction(p);
+            if (ActiveTool != Gear.Mill) { sound.Play(Cue.Select); return; }
         }
-        if (game.Build(aim, selected, Direction(p), sweep))
+        if (game.Build(aim, ActiveTool, Direction(p), ActiveSweep))
         {
             sound.Play(Cue.Build);
             fx.Build(Siege.Pads[aim]);
@@ -388,6 +430,7 @@ public partial class Cinderwatch : Node3D
         if (hp != game.Hp) { shake = Math.Max(shake, .068f); sound.Play(Cue.Breach); }
         if (game.Phase == Stage.Day)
         {
+            if (game.Night == 3 && selected == Gear.Mill) selected = Gear.Repeater;
             sound.Play(Cue.Dawn);
             Say(T("menu.notice.bonus",game.Night),2.4f);
             Save();
@@ -426,7 +469,7 @@ public partial class Cinderwatch : Node3D
                 int before = Mathf.CeilToInt(displayTime);
                 displayTime -= dt;
                 if (displayTime <= 0) RevertDisplay();
-                else if (before != Mathf.CeilToInt(displayTime)) ShowPage(Page.Display,studio.Focus);
+                else if (before != Mathf.CeilToInt(displayTime)) studio.UpdateCountdown(DisplayCountdown(Mathf.CeilToInt(displayTime)));
             }
             studio.Update(dt,!prefs.Reduced);
             Input.SetDefaultCursorShape(studio.ActiveAt(pixel) ? Input.CursorShape.PointingHand : Input.CursorShape.Arrow);
@@ -446,12 +489,13 @@ public partial class Cinderwatch : Node3D
         Vec cursor = reel || measuring ? Vec.Zero : Ground(pixel);
         bool preview = reel && frame is > 290 and < 453 or > 695 and < 831 || capture != null && pose is "danger" or "aim";
         if (preview) cursor = pose == "danger" ? new Vec(8,0) : new Vec(-5,1);
-        float angle = Direction(cursor);
-        world.Display(game, over, aim, angle, selected, prefs.Reduced, paused ? 0 : dt);
-        fx.Display(game, aim, over, selected, angle, sweep, cursor, (button == 0 || preview) && game.Phase == Stage.Night,
+        float angle = PreviewAngle(cursor, button == 0 || automated);
+        hud.Clock = fx.Clock = new CombatClock(Preferences.Speeds[prefs.Speed]);
+        world.Display(game, over, aim, angle, ActiveTool, prefs.Reduced, paused ? 0 : dt);
+        fx.Display(game, aim, over, ActiveTool, angle, ActiveSweep, cursor, (button == 0 || preview) && game.Phase == Stage.Night,
             prefs.Reduced, paused ? 0 : dt);
         noticeLeft -= dt;
-        hud.Display(game, selected, over, aim, sweep, paused, prefs.Muted, prefs.Reduced,
+        hud.Display(game, ActiveTool, over, aim, ActiveSweep, paused, prefs.Muted, prefs.Reduced,
             profile.Embers, profile.Plates, noticeLeft > 0 ? notice : "", dt);
     }
 }

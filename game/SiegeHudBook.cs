@@ -222,6 +222,7 @@ public partial class SiegeHud
         string action = owned ? "hud.workshop.purchased" : !available ? "hud.workshop.unavailable" :
             buy ? "hud.workshop.buy" : "hud.workshop.insufficient";
         Text(1093, 510, T("hud.workshop.action", T(action), node.Cost), 17, buy ? Ink : Pale, true, max: 214);
+        Text(1093, 575, T("hud.workshop.timing"), 14, Faded, true, max: 258);
     }
 
     private void Footer()
