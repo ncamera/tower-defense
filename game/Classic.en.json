@@ -1,0 +1,20 @@
+{
+  "classic.title": "Pinewatch",
+  "classic.bench": "STRESS TEST",
+  "classic.map": "01    THE NARROWS",
+  "classic.lives": "LIVES",
+  "classic.gold": "GOLD",
+  "classic.defeated": "DEFEATED",
+  "classic.progress": "{0} / {1}",
+  "classic.win": "Outpost saved",
+  "classic.loss": "Outpost lost",
+  "classic.retry": "R    Play again",
+  "classic.space": "SPACE",
+  "classic.resume": "Resume",
+  "classic.start": "Start wave",
+  "classic.pause": "Pause",
+  "classic.click": "CLICK +",
+  "classic.build": "Build  /  {0} gold",
+  "classic.reset_key": "R",
+  "classic.reset": "Reset"
+}

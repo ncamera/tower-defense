@@ -1,0 +1,20 @@
+{
+  "classic.title": "Pinewatch",
+  "classic.bench": "PRUEBA DE CARGA",
+  "classic.map": "01    EL ESTRECHO",
+  "classic.lives": "VIDAS",
+  "classic.gold": "ORO",
+  "classic.defeated": "BAJAS",
+  "classic.progress": "{0} / {1}",
+  "classic.win": "Puesto a salvo",
+  "classic.loss": "Puesto perdido",
+  "classic.retry": "R    Volver a jugar",
+  "classic.space": "ESPACIO",
+  "classic.resume": "Reanudar",
+  "classic.start": "Iniciar oleada",
+  "classic.pause": "Pausa",
+  "classic.click": "CLIC +",
+  "classic.build": "Construir  /  {0} de oro",
+  "classic.reset_key": "R",
+  "classic.reset": "Reiniciar"
+}

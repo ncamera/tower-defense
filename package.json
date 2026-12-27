@@ -1,0 +1,20 @@
+{
+  "name": "tower-defense-tooling",
+  "private": true,
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "spec": "node scripts/check-harness.mjs spec",
+    "check": "node scripts/check-harness.mjs && npm run check:i18n",
+    "check:i18n": "node scripts/i18n-tests.mjs && node scripts/check-i18n.mjs"
+  },
+  "devDependencies": {
+    "@fission-ai/openspec": "1.16.1",
+    "smol-toml": "1.9.1",
+    "yaml": "2.9.1"
+  },
+  "overrides": {
+    "cross-spawn": "7.1.2"
+  }
+}

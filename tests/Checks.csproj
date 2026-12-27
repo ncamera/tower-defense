@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <!-- Keep JIT tier transitions out of the measured benchmark window. -->
+        <TieredCompilation Condition="'$(Configuration)' == 'Release'">false</TieredCompilation>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../sim/Sim.csproj" />
+    </ItemGroup>
+</Project>

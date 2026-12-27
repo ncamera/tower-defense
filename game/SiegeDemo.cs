@@ -1,0 +1,495 @@
+using Defense;
+using Godot;
+using System;
+using Vec = System.Numerics.Vector2;
+
+// Reproducible checks and showcase use a disposable profile, even in exported builds.
+public partial class Cinderwatch
+{
+    private bool automated, verify, reel, checkDisplay;
+    private int frame;
+    private string? capture;
+    private string pose = "attack";
+    private int capturedAt;
+
+    private void ReadOptions(string[] args)
+    {
+        string? Value(string flag)
+        {
+            int i = Array.IndexOf(args, flag);
+            return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+        }
+        capture = Value("--capture");
+        pose = Value("--pose") ?? pose;
+        verify = Array.IndexOf(args, "--verify-siege") >= 0;
+        checkDisplay = Array.IndexOf(args,"--verify-display") >= 0;
+        reel = Array.IndexOf(args, "--reel") >= 0;
+        ReadMetrics(args);
+        quick = Array.IndexOf(args,"--quick") >= 0;
+        automated = verify || reel || capture != null || measuring || checkDisplay;
+    }
+
+    private void PrepareDemo()
+    {
+        sound.Mute(true);
+        if (capture != null) RenderingServer.FramePostDraw += Capture;
+        if (verify || pose == "day" || checkDisplay) return;
+        if (pose == "countdown")
+        {
+            displayTime = 1;
+            ShowPage(Page.Display);
+            return;
+        }
+        if (pose is "menu" or "settings" or "saves" or "help" or "graphics" or "access" or "audio")
+        {
+            if (pose == "saves")
+            {
+                profile.SavedUtc = new DateTime(2026,12,27,17,35,0,DateTimeKind.Utc);
+                profile.Plates = 1;
+                profile.Embers = 1234;
+            }
+            parent = Page.Cover;
+            tab = pose switch { "graphics"=>2, "access"=>3, "audio"=>1, _=>0 };
+            ShowPage(pose switch { "menu"=>Page.Cover,"saves"=>Page.Saves,"help"=>Page.Help,_=>Page.Options });
+            return;
+        }
+        if (pose == "book")
+        {
+            profile.Embers = 19;
+            profile.Plates = 0x731;
+            profile.Cleared = 2;
+            hud.NextEdition = 3;
+            ResetRun();
+            hud.Book = true;
+            hud.FocusNode = 11;
+            return;
+        }
+        if (reel || pose == "print")
+        {
+            profile.Plates = 0xf71f;
+            profile.Cleared = 2;
+            profile.Embers = 18;
+            hud.NextEdition = 3;
+            ResetRun();
+        }
+        if (pose == "danger")
+        {
+            ToggleStage();
+            while (game.GateDanger < 14 && game.Phase == Stage.Night) game.Step(default);
+            return;
+        }
+        if (pose == "loss")
+        {
+            ToggleStage();
+            FinishNight();
+            return;
+        }
+        PlaceOpening();
+        if (pose == "layout") return;
+        ToggleStage();
+        FinishNight();
+        if (pose == "proof") return;
+        Place(7, Gear.Flame);
+        Place(2, Gear.Flame);
+        ToggleStage();
+        FinishNight();
+        if (reel)
+        {
+            sound.Mute(false);
+            selected = Gear.Lance;
+            Save();
+            ShowPage(Page.Cover);
+            frame = -330;
+            return;
+        }
+        Place(3, Gear.Lance);
+        Place(6, Gear.Lance);
+        ToggleStage();
+        if (measuring) return;
+        if (pose == "win") FinishNight();
+        else
+        {
+            for (int i = 0; i < 360; i++) game.Step(default);
+            if (pose == "pause") ShowPage(Page.Pause);
+        }
+    }
+
+    private void Place(int pad, Gear gear)
+    {
+        Vec p = Siege.Pads[pad];
+        if (!game.Build(pad, gear, MathF.Atan2(-p.Y, -p.X), false))
+            throw new InvalidOperationException($"Cannot build {gear} on {pad}");
+    }
+
+    private void PlaceOpening()
+    {
+        Place(8, Gear.Lance);
+        Place(1, Gear.Repeater);
+        Place(4, Gear.Mill);
+    }
+
+    private void FinishNight()
+    {
+        for (int i = 0; i < 6000 && game.Phase == Stage.Night; i++)
+        {
+            if (verify) Advance(default);
+            else game.Step(default);
+        }
+        if (game.Phase == Stage.Night) throw new InvalidOperationException("Night did not end.");
+        if (!verify && Finished) BankResult();
+    }
+
+    private void DemoFrame()
+    {
+        frame++;
+        if (checkDisplay)
+        {
+            try { DisplayReplay(); }
+            catch (Exception e) { GD.PushError(e.ToString()); GetTree().Quit(1); }
+            return;
+        }
+        if (verify)
+        {
+            try { CheckInput(); }
+            catch (Exception e) { GD.PushError(e.ToString()); GetTree().Quit(1); }
+            return;
+        }
+        if (reel)
+        {
+            if (frame == -230) { Child(Page.Options); sound.Play(Cue.Page); }
+            if (frame == -165) { tab = 2; ShowPage(Page.Options,2); sound.Play(Cue.Select); }
+            if (frame == -90) { tab = 3; ShowPage(Page.Options,3); sound.Play(Cue.Select); }
+            if (frame == 0) { ShowPage(Page.Closed); sound.Play(Cue.Page); }
+            if (frame < 0) return;
+            if (frame == 24) Click(new(450,108), false);
+            if (frame == 55) Click(fx.Point(Siege.Pads[3]), false);
+            if (frame == 98) Click(fx.Point(Siege.Pads[6]), false);
+            if (frame == 82 || frame == 123) Click(new Vector2(640, 360), false);
+            if (frame == 166) ToggleStage();
+            // Jump to the real result of the remaining simulation for the workshop shot.
+            if (frame == 956)
+            {
+                sound.Mute(true);
+                FinishNight();
+                fx.Clear();
+                sound.Mute(false);
+                sound.Play(game.Phase == Stage.Won ? Cue.Victory : Cue.Defeat);
+            }
+            if (frame == 1020) Click(new(611,508), false);
+            if (frame == 1120) Click(new(1090,504), false);
+            if (frame == 1190) sound.Mute(true);
+            if (frame >= 1212) { GetTree().Quit(); return; }
+            if (game.Phase == Stage.Night)
+            {
+                if (frame is 453 or 831) Click(fx.Point(new Vec(-5, 1)), false);
+                Advance(frame < 280 ? -Vec.UnitX : Vec.Zero);
+            }
+            return;
+        }
+        if (game.Phase != Stage.Night || paused) return;
+        if (frame == 13 && pose is not ("danger" or "aim"))
+        {
+            Vec p = new(-5,1);
+            if (game.Strike(p)) { fx.Strike(p); fx.Refund(game.StrikeTicks - game.StrikeLeft); }
+        }
+        Advance(Vec.Zero);
+    }
+
+    private void Capture()
+    {
+        if (++capturedAt != 18) return;
+        using var image = GetViewport().GetTexture().GetImage();
+        var result = image.SavePng(capture!);
+        if (result != Error.Ok) GD.PushError($"Screenshot failed: {result}");
+        GetTree().Quit(result == Error.Ok ? 0 : 1);
+    }
+
+    public override void _ExitTree()
+    {
+        foreach (var active in leases) active?.Dispose();
+        preferenceLease?.Dispose();
+        if (capture != null) RenderingServer.FramePostDraw -= Capture;
+    }
+
+    private void CheckInput()
+    {
+        void Check(bool ok, string message)
+        {
+            if (!ok) throw new InvalidOperationException(message);
+        }
+        Vector2 At(int pad) => fx.Point(Siege.Pads[pad]);
+        switch (frame)
+        {
+            case 2:
+                CheckStudio();
+                Command(6);
+                Command(7);
+                Check(prefs.Muted && prefs.Reduced, "Accessibility controls");
+                Click(new(1020,45), false);
+                Command(5);
+                Check(hud.Book && game.Phase == Stage.Day, "Workshop blocks launch");
+                Click(new(1090,635), false);
+                Check(!hud.Book, "Workshop closed");
+                Click(new(317, 660), false);
+                Click(At(8), false);
+                Check(aim == 8 && selected == Gear.Lance, "Selection");
+                Click(At(8), true);
+                Check(aim < 0 && game.Gold == 180, "Cancel");
+                Click(At(8), false);
+                Click(new Vector2(640, 360), false);
+                Check(game.Buildings[8] == Gear.Lance && game.Gold == 100, "Build");
+                Click(At(8), true);
+                PlaceOpening();
+                Click(new(1125, 665), false);
+                Check(game.Phase == Stage.Night, "Start");
+                for (int i = 0; i < 310; i++) game.Step(Vec.Zero);
+                break;
+            case 3:
+                Click(fx.Point(new Vec(-4, 1)), false);
+                Check(game.StrikeLeft > 0, "Strike");
+                ToggleStage();
+                Check(paused, "Pause");
+                break;
+            case 4:
+                studio.Navigate(Key.Enter,false);
+                Check(!paused, "Resume");
+                FinishNight();
+                Click(new(640,108), false);
+                Check(game.Proof == 2, "Choose Red Letter");
+                Place(7, Gear.Flame);
+                Place(2, Gear.Flame);
+                ToggleStage();
+                FinishNight();
+                Check(game.Proof == 0, "Proof expires at dawn");
+                Place(3, Gear.Lance);
+                Place(6, Gear.Lance);
+                ToggleStage();
+                FinishNight();
+                Check(game.Phase == Stage.Won && profile.Embers == game.Reward && profile.Run == null, "Win reward");
+                break;
+            case 5:
+                int before = profile.Embers;
+                Click(new(161,508), false);
+                Click(new(1090,504), false);
+                Check(hud.FocusNode == 3 && profile.Plates == 0, "Locked capstone");
+                Click(new(161,300), false);
+                Click(new(1090,504), false);
+                Click(new(1090,504), false);
+                Check(profile.Plates == 1 && profile.Embers == before - 1, "Buy once");
+                CheckProfile();
+                Click(new(216,635), false);
+                Click(new(1090,635), false);
+                Check(game.Phase == Stage.Day && game.Buildings[8] == Gear.Lance
+                    && game.Edition == 2 && game.Plates == 1, "Retried layout in next edition");
+                break;
+            case 6:
+                Click(new(1020,45), false);
+                Click(new(107,401), false);
+                Click(new(1090,504), false);
+                Click(new(1090,635), false);
+                Check(game.Plates == 3 && game.Gold == 0 && game.Buildings[8] == Gear.Lance,
+                    "Apply before first night and preserve purchases");
+                int bank = profile.Embers;
+                for (int i = 0; i < Siege.Pads.Length; i++) game.Sell(i);
+                ToggleStage();
+                FinishNight();
+                Check(game.Phase == Stage.Lost && profile.Embers == bank + game.Reward, "Defeat payout");
+                Check(Words.Missing.Count == 0,"Unexpected fallback during siege");
+                GD.Print("Siege input replay passed.");
+                GetTree().Quit();
+                break;
+        }
+    }
+
+    private void CheckStudio()
+    {
+        Words.VerifyResources();
+        studio.VerifyGuideLayout();
+        hud.VerifyPlateLayout();
+        static void Require(bool condition,string label)
+        {
+            if (!condition) throw new InvalidOperationException(label);
+        }
+        void Enter() => studio.Navigate(Key.Enter,false);
+        ShowPage(Page.Cover);
+        studio.Navigate(Key.Down,false);
+        Enter();
+        Require(page == Page.Saves,"Keyboard slot picker");
+        Enter();
+        PlaceOpening();
+        Save();
+        var first = profile;
+        LoadSlot(1);
+        Require(first.Run != null && profile != first && game.Gold == 180,"Slot isolation");
+        ShowPage(Page.Cover);
+        studio.Navigate(Key.Down,false);
+        Enter();
+        Require(studio.Focus == 2,"Focus correct file after saved run");
+        studio.Press(new(950,246));
+        Require(page == Page.Confirm,"Confirm replacing a run");
+        studio.Hover(new(744,447));
+        studio.Hover(new(30,55));
+        Enter();
+        Require(page == Page.Confirm && studio.Focus == 0,"Restore safe keyboard focus after hover");
+        studio.Navigate(Key.Right,false);
+        studio.Hover(new(450,440));
+        studio.Navigate(Key.Shift,false);
+        Enter();
+        Require(page == Page.Confirm && studio.Focus == 0,"Modifier key preserves pointer mode");
+        Enter();
+        Require(page == Page.Saves && first.Run != null,"Safe default on overwrite");
+        studio.Press(new(450,250));
+        Require(slot == 0 && game.Gold == 0 && game.Buildings[8] == Gear.Lance,"Restore confirmed layout");
+        ShowPage(Page.Pause);
+        Child(Page.Options);
+        Enter();
+        bool originalLanguage = prefs.Spanish;
+        string previousTitle = Words.T("menu.action.settings");
+        studio.Navigate(Key.Right,false);
+        Require(prefs.Spanish != originalLanguage && Words.T("menu.action.settings") != previousTitle,"Language refresh");
+        var culture = System.Globalization.CultureInfo.GetCultureInfo(prefs.Spanish ? "es-AR" : "en-US");
+        var instant = new DateTime(2026,12,27,17,35,0,DateTimeKind.Utc);
+        Require(Words.LocalTimestamp(instant) == instant.ToLocalTime().ToString("g",culture),"Local timestamp");
+        Require(Words.Percent(85) == 0.85m.ToString("P0",culture),"Scale percent");
+        Require(Words.MovementKeys.Length == 4,"Movement prompts");
+        foreach (int count in new[] { 0,1,2 })
+            Require(Words.DisplayCountdown(count) == (count == 1 ?
+                Words.T("menu.display.seconds_one",count) : Words.T("menu.display.seconds_other",count)),"Countdown");
+        studio.Navigate(Key.Left,false);
+        Require(Words.T("menu.action.settings") == previousTitle,"Restore language");
+        int width = prefs.Resolution;
+        bool mode = prefs.Fullscreen;
+        PreviewDisplay(true,1);
+        RevertDisplay();
+        Require(page == Page.Options && prefs.Fullscreen == mode && prefs.Resolution == width,"Display rollback");
+        Back();
+        Enter();
+        Require(!paused && page == Page.Closed,"Resume from options");
+        LoadSlot(0,true);
+        Require(game.Gold == 180,"New run resets layout");
+        Require(Words.Missing.Count == 0,"Missing translation");
+    }
+
+    // Exercise the actual desktop window. Never touch player preferences.
+    private void DisplayReplay()
+    {
+        static void Require(bool ok,string message)
+        {
+            if (!ok) throw new InvalidOperationException(message);
+        }
+        var w = GetWindow();
+        switch(frame)
+        {
+            case 3:
+                ShowPage(Page.Cover);
+                Child(Page.Options);
+                tab=2;
+                ShowPage(Page.Options,5);
+                PreviewDisplay(false,-1);
+                break;
+            case 18:
+                GD.Print($"Window preview {w.Size}");
+                Require(page == Page.Display && w.Size == new Vector2I(960,540),"Window resize");
+                displayTime=.001f;
+                break;
+            case 36:
+                Require(page == Page.Options && w.Size == oldSize,"Window rollback");
+                PreviewDisplay(true,1);
+                break;
+            case 61:
+                GD.Print($"Fullscreen preview {w.Mode} {w.Size}");
+                Require(w.Mode == Window.ModeEnum.Fullscreen,"Fullscreen");
+                RevertDisplay();
+                break;
+            case 86:
+                Require(w.Mode == Window.ModeEnum.Windowed && w.Size == oldSize,"Fullscreen rollback");
+                PreviewDisplay(false,-1);
+                ConfirmDisplay();
+                break;
+            case 102:
+                Require(w.Size == new Vector2I(960,540) && prefs.Resolution==0 && page == Page.Options,"Accepted display");
+                GD.Print("Display replay passed.");
+                GetTree().Quit();
+                break;
+        }
+    }
+
+    private void CheckProfile()
+    {
+        string file = ProjectSettings.GlobalizePath($"user://probe-{Guid.NewGuid():N}.json");
+        try
+        {
+            Workshop.Open(file, out var first);
+            using (first)
+            {
+                var other = Workshop.Open(file, out var second);
+                using (second)
+                    if (!new Workshop { Embers = 17 }.Store(file, first) || second != null || other.Store(file, second))
+                        throw new InvalidOperationException("Expected one workshop writer.");
+                string original = System.IO.File.ReadAllText(file);
+                using var snapshot = Workshop.OpenSnapshot(file);
+                if (!profile.Store(file, first) || snapshot.ReadToEnd() != original)
+                    throw new InvalidOperationException("A second reader blocked the workshop writer.");
+            }
+            var loaded = Workshop.Open(file, out var reopened);
+            using (reopened)
+                if (reopened == null || loaded.Plates != 1 || loaded.Cleared != 1 || loaded.Embers != profile.Embers)
+                    throw new InvalidOperationException("Profile did not round trip.");
+            const string v1 = """{"Embers":10,"Ranks":[1,2,3],"Muted":true,"Reduced":true}""";
+            System.IO.File.WriteAllText(file, v1);
+            var migrated = Workshop.Open(file, out var owner);
+            using (owner)
+                if (migrated.Embers != 40 || !migrated.Store(file, owner) || System.IO.File.ReadAllText(file + ".v1.bak") != v1)
+                    throw new InvalidOperationException("Unable to refund or preserve old ranks.");
+            loaded = Workshop.Open(file, out var after);
+            using (after)
+                if (loaded.Embers != 40 || loaded.Refunded != 0 || !loaded.Muted || !loaded.Reduced)
+                    throw new InvalidOperationException("Migration changed settings or paid twice.");
+            foreach (string broken in new[] { "{", "{\"Embers\":12}", "{\"Ranks\":[1,2,3]}",
+                """{"\uDEAD":1}""",
+                """{"Version":4,"Embers":7,"Plates":0,"Cleared":2,"Muted":false,"Reduced":false}""",
+                """{"Version":3,"Version":2,"Embers":100,"Embers":0,"Plates":0,"Cleared":1,"Muted":false,"Reduced":false}""",
+                """{"Version":2,"Ranks":[1,2,3],"Embers":7,"Plates":0,"Cleared":2,"Muted":false,"Reduced":false}""",
+                """{"Ranks":[1,2,3],"Embers":7,"Extra":2}""",
+                """{"Version":3,"Embers":7,"Plates":0,"Cleared":2,"Muted":false,"Reduced":false}""",
+                """{"Version":2,"Embers":7,"Plates":2,"Cleared":1,"Muted":false,"Reduced":false}""" })
+            {
+                System.IO.File.WriteAllText(file, broken);
+                var invalid = Workshop.Open(file, out var damaged);
+                using (damaged)
+                    if (damaged != null || invalid.Store(file, damaged) || System.IO.File.ReadAllText(file) != broken)
+                        throw new InvalidOperationException("Malformed save was considered writable.");
+            }
+            const string v2 = """{"Version":2,"Embers":7,"Plates":1,"Cleared":1,"Muted":false,"Reduced":true}""";
+            System.IO.File.WriteAllText(file,v2);
+            var secondVersion = Workshop.Open(file,out var old);
+            using (old)
+            {
+                secondVersion.Run = new Siege(1,2).Checkpoint();
+                if (!secondVersion.Store(file,old) || System.IO.File.ReadAllText(file+".v2.bak") != v2)
+                    throw new InvalidOperationException("Missing v2 backup");
+            }
+            var current = Workshop.Open(file,out var latest);
+            using (latest)
+                if (current.Run == null || Siege.Restore(current.Run).Edition != 2 || current.Embers != 7 || !current.Reduced)
+                    throw new InvalidOperationException("Checkpoint did not survive reload.");
+            var test = new Preferences { Spanish=true, Large=true, Quality=0, Speed=1, Combat=25 };
+            using var writer = Preferences.OpenLease(file+".prefs");
+            using var otherWriter = Preferences.OpenLease(file+".prefs");
+            if (otherWriter != null || test.Store(file+".prefs",otherWriter) || !test.Store(file+".prefs",writer) ||
+                Preferences.Load(file+".prefs",current,out bool writable)
+                is not { Spanish:true, Large:true, Quality:0, Speed:1, Combat:25 } || !writable)
+                throw new InvalidOperationException("Settings did not survive reload.");
+        }
+        finally
+        {
+            System.IO.File.Delete(file);
+            System.IO.File.Delete(file + ".lock");
+            System.IO.File.Delete(file + ".tmp");
+            System.IO.File.Delete(file + ".v1.bak");
+            System.IO.File.Delete(file + ".v2.bak");
+            System.IO.File.Delete(file + ".prefs");
+            System.IO.File.Delete(file + ".prefs.lock");
+        }
+    }
+}

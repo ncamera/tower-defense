@@ -1,0 +1,60 @@
+1000 enemies, 6000 ticks: p50=0.0012 ms p95=0.0024 ms p99=0.0025 ms, 0 B allocated on simulation thread
+10000 enemies, 6000 ticks: p50=0.0112 ms p95=0.0234 ms p99=0.0243 ms, 0 B allocated on simulation thread
+Godot Engine v4.8.stable.mono.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.312 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 4070
+
+GPU NVIDIA GeForce RTX 4070 | forward_plus / vulkan
+Window (1920, 1080) | framebuffer (1920, 1080) | draw calls 61 | simulation ticks 40
+Frame intervals (600 samples, 1000 enemies): p50 0.997 ms, p95 1.488 ms, p99 1.550 ms
+Godot Engine v4.8.stable.mono.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.312 - Forward Mobile - Using Device #0: NVIDIA - NVIDIA GeForce RTX 4070
+
+GPU NVIDIA GeForce RTX 4070 | mobile / vulkan
+Window (1920, 1080) | framebuffer (1920, 1080) | draw calls 37 | simulation ticks 20
+Frame intervals (600 samples, 1000 enemies): p50 0.519 ms, p95 0.836 ms, p99 1.026 ms
+Godot Engine v4.8.stable.mono.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.312 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 4070
+
+GPU NVIDIA GeForce RTX 4070 | forward_plus / vulkan
+Window (2560, 1440) | framebuffer (2560, 1440) | draw calls 61 | simulation ticks 69
+Frame intervals (600 samples, 1000 enemies): p50 1.876 ms, p95 2.415 ms, p99 2.536 ms
+1000 enemies, 6000 ticks: p50=0.0012 ms p95=0.0024 ms p99=0.0025 ms, 0 B allocated on simulation thread
+10000 enemies, 6000 ticks: p50=0.0112 ms p95=0.0234 ms p99=0.0252 ms, 0 B allocated on simulation thread
+Godot Engine v4.8.stable.mono.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.312 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 4070
+
+GPU NVIDIA GeForce RTX 4070 | forward_plus / vulkan
+Window (1920, 1080) | framebuffer (1920, 1080) | draw calls 61 | simulation ticks 40
+Frame intervals (600 samples, 1000 enemies): p50 0.997 ms, p95 1.502 ms, p99 1.574 ms
+Godot Engine v4.8.stable.mono.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.312 - Forward Mobile - Using Device #0: NVIDIA - NVIDIA GeForce RTX 4070
+
+GPU NVIDIA GeForce RTX 4070 | mobile / vulkan
+Window (1920, 1080) | framebuffer (1920, 1080) | draw calls 37 | simulation ticks 21
+Frame intervals (600 samples, 1000 enemies): p50 0.520 ms, p95 0.840 ms, p99 1.029 ms
+Godot Engine v4.8.stable.mono.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.312 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 4070
+
+GPU NVIDIA GeForce RTX 4070 | forward_plus / vulkan
+Window (2560, 1440) | framebuffer (2560, 1440) | draw calls 61 | simulation ticks 70
+Frame intervals (600 samples, 1000 enemies): p50 1.873 ms, p95 2.419 ms, p99 2.529 ms
+1000 enemies, 6000 ticks: p50=0.0012 ms p95=0.0025 ms p99=0.0025 ms, 0 B allocated on simulation thread
+10000 enemies, 6000 ticks: p50=0.0110 ms p95=0.0231 ms p99=0.0238 ms, 0 B allocated on simulation thread
+Godot Engine v4.8.stable.mono.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.312 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 4070
+
+GPU NVIDIA GeForce RTX 4070 | forward_plus / vulkan
+Window (1920, 1080) | framebuffer (1920, 1080) | draw calls 61 | simulation ticks 40
+Frame intervals (600 samples, 1000 enemies): p50 1.001 ms, p95 1.484 ms, p99 1.550 ms
+Godot Engine v4.8.stable.mono.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.312 - Forward Mobile - Using Device #0: NVIDIA - NVIDIA GeForce RTX 4070
+
+GPU NVIDIA GeForce RTX 4070 | mobile / vulkan
+Window (1920, 1080) | framebuffer (1920, 1080) | draw calls 37 | simulation ticks 21
+Frame intervals (600 samples, 1000 enemies): p50 0.519 ms, p95 0.849 ms, p99 1.058 ms
+Godot Engine v4.8.stable.mono.official.6b1d9928d - https://godotengine.org
+Vulkan 1.4.312 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 4070
+
+GPU NVIDIA GeForce RTX 4070 | forward_plus / vulkan
+Window (2560, 1440) | framebuffer (2560, 1440) | draw calls 61 | simulation ticks 68
+Frame intervals (600 samples, 1000 enemies): p50 1.763 ms, p95 2.391 ms, p99 2.477 ms

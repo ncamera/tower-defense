@@ -1,0 +1,101 @@
+# siege-defense Specification
+
+## Purpose
+Test deliberate firing angles and the appeal of a persistent, three-night defense on a single elevated PC battlefield.
+
+## Requirements
+
+### Requirement: Daylight deployment
+
+The player SHALL be able to spend a limited daytime budget on distinct directional guns or income buildings, preview their choices and change aim or sell during preparation.
+
+#### Scenario: Crossfire
+- **WHEN** a player picks a free site and aims a weapon before starting a night
+- **THEN** a preview shows its line or sweep, the confirmed cost is deducted once and its shots follow the set direction rather than tracking the nearest unit
+- **AND** cancelling an unconfirmed action costs nothing
+
+#### Scenario: Investment
+- **WHEN** an income building survives a night and another day begins
+- **THEN** the new budget includes its bonus and the occupied site remains unavailable for a gun until sold
+
+### Requirement: Horde and intervention
+
+The game SHALL alternate preparation with three escalating attacks by a crowd that bunches in a narrow pass. The player can move an automatically attacking rider and trigger a cooldown-limited area strike.
+
+#### Scenario: Protect the keep
+- **WHEN** a night is running and an area strike is ordered
+- **THEN** nearby enemies take damage, a cooldown becomes visible and immediate repeat use is blocked
+- **AND** enemies reaching the keep reduce integrity
+
+#### Scenario: Resolve the siege
+- **WHEN** the third attack is cleared with integrity remaining
+- **THEN** victory is shown, distinguishing a flawless defense
+- **AND** reaching zero integrity on any night instead ends the attempt in defeat
+
+#### Scenario: Take a break
+- **WHEN** the player pauses a running attack
+- **THEN** combat and cooldowns freeze until resumed
+
+### Requirement: Lasting progress
+
+Completed wins and defeats SHALL grant workshop currency based on kills. The player can buy permanent improvements from four connected branches and retry without paying twice for the same result.
+
+#### Scenario: Return stronger
+- **WHEN** a player buys an affordable improvement after a loss and restarts the application
+- **THEN** the purchased node and remaining funds are restored and the upgrade affects subsequent attempts
+
+#### Scenario: Follow the branches
+- **WHEN** the player inspects a final node before buying both of its specialties
+- **THEN** its effect, price and prerequisites are visible and purchase is blocked
+- **AND** buying both opens the final node for a single purchase if affordable
+
+#### Scenario: Transfer old progress
+- **WHEN** a player with 10 unspent embers and legacy ranks 1, 2 and 3 opens the new workshop
+- **THEN** the balance is 40 with all settings retained, including after saving and reopening
+- **AND** a malformed or unsupported save is left untouched
+
+### Requirement: Combat feel and accessibility
+
+The player SHALL receive distinct audiovisual signals for construction, attacks, kills, damage and results, independently adjustable muting and reduced motion, and a forecast of incoming gate damage. The interface SHALL distinguish the primary action, other controls and passive statistics.
+
+#### Scenario: Burst of kills
+- **WHEN** several enemies fall in rapid succession
+- **THEN** impacts remain legible and simultaneous sounds are bounded, without an automatic streak counter
+- **AND** muting preserves gameplay and visual information, while reduced motion suppresses camera impulses
+
+#### Scenario: Imminent breach
+- **WHEN** two light enemies and a heavy enter the final stretch
+- **THEN** the display warns of five potential damage and drops as threats are eliminated
+
+### Requirement: Classic access
+
+The original prototype SHALL remain available separately.
+
+#### Scenario: Launch classic mode
+- **WHEN** the game is started with the classic scenario option
+- **THEN** the original single wave opens with its six pads and starting resources
+
+### Requirement: Living print combat
+The siege SHALL depict a carved print in elevated 3D with ink creatures, a paper lane, matching workshop motifs and distinct audiovisual weapon impacts tied to actual attacks.
+
+#### Scenario: Overprint
+- **WHEN** a wax shot ignites a surviving enemy and a piercing cut hits it before the burn ends
+- **THEN** it triggers an additional visible damaging burst nearby
+- **AND** the rapid weapon can ricochet to another enemy in range
+
+#### Scenario: Stamp
+- **WHEN** the player uses a ready area strike
+- **THEN** a seal marks the impact footprint and a distinct hit sounds if audio is enabled
+- **AND** directly hitting heavy enemies shortens the active cooldown by up to two seconds, while automatic kills and echoes grant no bonus
+
+### Requirement: Editions and temporary choices
+The player SHALL be able to specialize during the siege and unlock optional harder editions for subsequent attempts.
+
+#### Scenario: Fresh ink
+- **WHEN** the player clears night one and chooses a temporary modifier
+- **THEN** the next night reflects that choice and a new attempt starts without it
+
+#### Scenario: Next edition
+- **WHEN** the player completes the first edition and starts the next unlocked edition
+- **THEN** the horde is tougher and clearing it pays more
+- **AND** the first edition remains selectable

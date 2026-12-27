@@ -1,0 +1,18 @@
+schema: spec-driven
+
+context: |
+  Write all artifacts in English.
+  Reserve Spanish for values in game/*.es.json localization resources.
+  Target PC first. Preserve readability from an elevated camera in stylized 3D.
+  Keep simulation rules independent of Godot rendering and input.
+  Treat performance budgets as targets until verified with reproducible measurements.
+
+rules:
+  proposal:
+    - State the player or developer benefit and scope exclusions.
+  specs:
+    - Use concrete inputs and observable outcomes for acceptance scenarios.
+    - Cover both languages and accessible layouts for new player-facing behavior.
+  tasks:
+    - Include regression checks and a repeatable playtest for changes to gameplay.
+    - For UI, verify catalogs, control labels, font coverage, and English and Spanish renders.
