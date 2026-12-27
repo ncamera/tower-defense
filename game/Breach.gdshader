@@ -21,13 +21,23 @@ void vertex() {
     float bevel = abs(n.y);
     relief = COLOR.rgb * mix(0.63, 1.0, smoothstep(0.1, 0.93, bevel));
     if (horde) {
-        // Each imp squashes slightly at footfall. Baked details stay attached.
+        float armor = step(0.5, INSTANCE_CUSTOM.b);
+        float wax = 0.88 * step(0.25, INSTANCE_CUSTOM.b - armor * 0.5);
         float beat = INSTANCE_CUSTOM.a;
-        VERTEX.y *= 1.0 + 0.13 * beat;
-        VERTEX.z *= 1.0 - 0.08 * beat;
+        // Only the toe edges reach this far forward at ground level.
+        if (local.x > 0.19 && local.y < 0.06) {
+            float stride = sign(local.z) * beat;
+            VERTEX.x += stride * mix(0.105, 0.064, armor);
+            // Reach down on the planted side to compensate for body lift.
+            VERTEX.y += min(0.0, stride) * mix(0.075, 0.044, armor);
+            VERTEX.y += max(0.0, stride) * 0.045;
+        }
+        if (armor < 0.5) {
+            VERTEX.z -= 0.12 * beat * smoothstep(0.2, 0.5, -local.x);
+            VERTEX.y *= 1.0 + 0.09 * abs(beat);
+        }
         float hit = INSTANCE_CUSTOM.r;
         float seed = INSTANCE_CUSTOM.g;
-        float wax = INSTANCE_CUSTOM.b;
         // A cool chisel of light separates shoulders in dense groups. Keep the
         // eye whites and the gilt points of heavy helmets free of the tint.
         vec3 pigment = COLOR.rgb * (0.90 + 0.23 * seed);
@@ -37,7 +47,8 @@ void vertex() {
             pigment = mix(pigment * 0.38, min(pigment * 1.45, vec3(1.0)), COLOR.a);
         }
         pigment = mix(pigment, vec3(0.75, 0.064, 0.016), wax * (1.0 - COLOR.a));
-        relief = mix(pigment, vec3(1.0, 0.57, 0.15), hit * hit);
+        vec3 impact = mix(vec3(1.0, 0.38, 0.09), vec3(0.68, 0.85, 1.0), armor);
+        relief = mix(pigment, impact, hit * hit * (0.73 - 0.53 * COLOR.a));
     } else {
         relief *= mix(vec3(1.0), vec3(0.48, 0.66, 0.83), dusk * (1.0 - COLOR.a));
         if (!terrain) {

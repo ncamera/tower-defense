@@ -220,18 +220,33 @@ internal static class BreachPieces
         var m = new BreachMesh();
         m.Spire(Up * .018f, .18f, .206f, .21f, Ink, 7);
         m.Spire(Up * .22f, .21f, .165f, .15f, Ink, 8);
-        m.Cut(Up * .22f, new(-.38f,.28f,0), .25f, Ink);
         foreach (int sign in new[] { -1,1 })
         {
             m.Spire(new(-.085f,.31f,sign * .117f), .091f, 0, .25f, heavy ? Gold : Ink, 4);
             m.Disc(new(.059f,.377f,sign * .077f), .065f, Stock, 7);
-            m.Cut(new(.084f,.14f,sign * .112f), new(.19f,.05f,sign * .18f), .1f, Ink);
+            // Project the toes beyond the body so the shader can swing them independently.
+            m.Cut(new(.084f,.14f,sign * .112f), new(.245f,.024f,sign * .17f),
+                .11f, Ink, heavy ? .135f : .078f);
         }
         if (heavy)
         {
             m.Spire(Up * .18f, .25f, .235f, .075f, Red, 8);
             m.Box(new(-.097f,.39f,0), new(.10f,.076f,.43f), Red);
-            m.Spire(new(-.101f,.41f,0), .082f, 0, .20f, Gold, 4);
+            var crown = new Vector3(-.095f,.44f,0);
+            var peak = new Vector3(-.245f,.64f,0);
+            foreach (int sign in new[] { -1,1 })
+            {
+                var corner = crown + Back * (sign * .19f);
+                m.Face(crown, corner, peak, Red);
+                m.Cut(corner, peak, .045f, Gold, .055f);
+            }
+        }
+        else
+        {
+            var bend = new Vector3(-.305f,.19f,.058f);
+            m.Cut(Up * .20f, bend, .18f, Ink, .073f);
+            m.Cut(bend, new(-.455f,.34f,-.047f), .085f, Ink, .052f);
+            m.Cut(new(-.38f,.28f,0), new(-.51f,.39f,-.09f), .15f, Red);
         }
         return m.Bake();
     }

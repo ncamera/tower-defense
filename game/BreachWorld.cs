@@ -9,7 +9,8 @@ public partial class BreachWorld : Node3D
     {
         public required MeshInstance3D Base, Weapon, Halo, Mechanism, LeftBlade, RightBlade;
         public Gear Built;
-        public float Kick, Rise, Lift;
+        public Stroke Shot;
+        public float Rise, Lift;
     }
 
     private readonly Site[] sites = new Site[Siege.Pads.Length];
@@ -23,7 +24,8 @@ public partial class BreachWorld : Node3D
     private MultiMesh grunts = null!, giants = null!;
     private MeshInstance3D eyes = null!, mount = null!, aura = null!, locator = null!;
     private Point lastRider;
-    private float dusk, time, riderAngle = Mathf.Pi, step, flight, wingKick;
+    private float dusk, time, riderAngle = Mathf.Pi, step, flight;
+    private Stroke riderShot;
     private float lastBrightness, lastRecoil;
     private Vector4 sealPool, burstPool, waxPool;
     private bool lastContrast, lastWarning, lastReduced, lastLowFlash;
@@ -174,11 +176,11 @@ public partial class BreachWorld : Node3D
     {
         if (shot.Pad < 0)
         {
-            riderAngle = -Mathf.Atan2(shot.To.Y - shot.From.Y, shot.To.X - shot.From.X);
-            wingKick = 1;
+            riderShot = new Stroke(shot);
+            riderAngle = -riderShot.Angle;
             return;
         }
-        sites[shot.Pad].Kick = 1;
+        sites[shot.Pad].Shot = new Stroke(shot);
         if (shot.Kind == Gear.Flame)
         {
             var mouth = Point.Lerp(shot.From, shot.To, .23f);
@@ -193,7 +195,8 @@ public partial class BreachWorld : Node3D
         {
             lastRider = s.Rider;
             riderAngle = Mathf.Pi;
-            step = flight = wingKick = 0;
+            step = flight = 0;
+            riderShot = default;
             lastSiege = s;
         }
         if (Brightness != lastBrightness)
@@ -247,14 +250,15 @@ public partial class BreachWorld : Node3D
         flight = Mathf.MoveToward(flight, 0, dt * 3.5f);
         lastRider = s.Rider;
         aura.Position = At(s.Rider);
-        wingKick = reduced ? 0 : Mathf.Max(0, wingKick - dt * 5);
-        float pull = wingKick * wingKick * Recoil;
+        bool quiet = reduced || s.Phase != Stage.Night;
+        float release = riderShot.Advance(dt, .19f, quiet);
+        float pull = Recoil * WingStroke(release);
         float wing = reduced ? 0 : Mathf.Sin(time * 3) * .09f + flight * Mathf.Sin(step) * .49f - pull * .63f;
         leftWing.Rotation = Right * wing;
         rightWing.Rotation = Left * wing;
         mount.Position = aura.Position + Up * (.06f + (reduced ? 0 : .13f * flight + Mathf.Sin(step + time * 3) * .043f));
         locator.Position = mount.Position + Up * 2.29f;
-        mount.Rotation = Up * riderAngle + Back * (pull * .18f);
+        mount.Rotation = Down * riderShot.Facing(-riderAngle, release) + Back * (pull * .18f);
         for (int i = 0; i < sites.Length; i++)
         {
             Site site = sites[i];
@@ -264,7 +268,7 @@ public partial class BreachWorld : Node3D
             {
                 site.Built = s.Buildings[i];
                 site.Rise = reset ? 0 : 1;
-                site.Kick = 0;
+                site.Shot = default;
             }
             site.Halo.Visible = s.Phase == Stage.Day && (aiming || i == hoverPad);
             site.Lift = reduced || reset ? 0 : Mathf.MoveToward(site.Lift, site.Halo.Visible ? .12f : 0, dt * 1.1f);
@@ -280,19 +284,14 @@ public partial class BreachWorld : Node3D
             if (kind == Gear.Empty) continue;
             site.Weapon.Position = site.LeftBlade.Position = site.RightBlade.Position = site.Base.Position;
             if (site.Weapon.Mesh != buildings[(int)kind]) site.Weapon.Mesh = buildings[(int)kind];
-            float angle = aiming ? previewAngle : s.Facing(i);
+            var (phase, angle, snip) = site.Shot.TowerPose(kind, s.Facing(i), dt, quiet, Recoil);
+            if (aiming) angle = previewAngle;
             site.Weapon.Rotation = Down * angle;
-            float duration = kind switch { Gear.Lance => .33f, Gear.Flame => .23f, _ => .1f };
-            site.Kick = reduced || s.Phase != Stage.Night ? 0 : Mathf.Max(0, site.Kick - dt / duration);
             site.Rise = reduced ? 0 : Mathf.Max(0, site.Rise - dt * 4.2f);
             float size = 1 - .43f * Mathf.Cos(site.Rise * Mathf.Tau) * site.Rise * site.Rise;
             site.Weapon.Scale = new(1, size, 1);
-            float kick = site.Kick * site.Kick * Recoil;
             if (kind == Gear.Lance)
             {
-                // Hold the crossing briefly, then spring open past the rest angle.
-                float snip = Recoil * (.305f * Mathf.SmoothStep(.44f, .87f, site.Kick)
-                    - .058f * Mathf.Sin(Mathf.Pi * Mathf.Min(1, site.Kick / .44f)));
                 site.LeftBlade.Rotation = Down * (angle - snip);
                 site.RightBlade.Rotation = Down * (angle + snip);
                 site.LeftBlade.Scale = site.RightBlade.Scale = new(1, size, 1);
@@ -308,49 +307,17 @@ public partial class BreachWorld : Node3D
                 if (kind == Gear.Mill) part.Rotation = Down * time * 1.23f;
                 if (kind == Gear.Repeater)
                 {
-                    // The hammer slides inside its sleeve. Only the moving head recoils.
-                    part.Position += Left * (.49f * kick * Mathf.Cos((1 - site.Kick) * 3.9f));
+                    part.Position += Right * (Recoil * HammerStroke(phase));
                 }
                 if (kind == Gear.Flame)
                 {
-                    float flex = kick * Mathf.Cos((1 - site.Kick) * 5.5f);
+                    var (compression, flick) = WaxStroke(phase);
+                    float flex = Recoil * compression;
                     float flicker = reduced ? 0 : .038f * Mathf.Sin(time * 7 + i * 3);
                     part.Scale = new(1 + .10f * flex, 1 - .29f * flex + flicker, 1 + .10f * flex);
-                    part.Rotation = Back * (.28f * flex + flicker);
+                    part.Rotation = Back * (Recoil * flick + flicker);
                 }
             }
         }
-    }
-
-    private void Upload(Siege s, bool reduced)
-    {
-        if (grunts.InstanceCount < s.Count) grunts.InstanceCount = s.Count;
-        if (giants.InstanceCount < s.Count) giants.InstanceCount = s.Count;
-        int heavy = 0, light = 0;
-        foreach (var unit in s.Horde)
-        {
-            var mesh = unit.Heavy ? giants : grunts;
-            int index = unit.Heavy ? heavy++ : light++;
-            var p = At(unit.Position);
-            // The cosmetic seed stays with a unit when the horde list is compacted.
-            float seed = (unit.GetHashCode() & 255) / 255f;
-            float beat = reduced ? 0 : Mathf.Sin(p.X * 6 + p.Z * 4 + seed * Mathf.Tau);
-            p.Y = .08f + .11f * Mathf.Clamp(-p.X - 11.4f, 0, 1) + .051f * Mathf.Abs(beat);
-            float yaw = .37f * Mathf.Cos(p.X * .33f);
-            var basis = new Basis(Up, yaw + .13f * beat) * new Basis(Right, beat * .17f);
-            float hit = unit.HitTicks / 5f;
-            if (!reduced && hit > 0)
-            {
-                float stagger = hit * hit * Recoil * (unit.Heavy ? .65f : 1);
-                basis *= new Basis(Back, .37f * stagger);
-                basis = basis.Scaled(new(1 + .14f * stagger, 1 - .27f * stagger, 1 + .13f * stagger));
-            }
-            if (unit.Heavy) basis = basis.Scaled(One * 1.52f);
-            mesh.SetInstanceTransform(index, new Transform3D(basis, p));
-            mesh.SetInstanceCustomData(index, new Color(LowFlash ? hit * .19f : hit, seed,
-                unit.BurnTicks > 0 ? .88f : 0, reduced ? 0 : beat));
-        }
-        giants.VisibleInstanceCount = heavy;
-        grunts.VisibleInstanceCount = light;
     }
 }

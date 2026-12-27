@@ -82,6 +82,9 @@ public sealed partial class Siege
     }
     public int[] KillCounts { get; } = new int[5];
     public List<Vector2> Bursts { get; } = new(16);
+    // One representative burn or splash death per step. A manual stamp's
+    // delayed cleanup must never be mistaken for a second impact.
+    public Vector2? IndirectDeath { get; private set; }
     public Vector2? SealEcho { get; private set; }
     public Vector2 Rider { get; private set; } = new(8, 0);
     public Gear[] Buildings { get; } = new Gear[Pads.Length];
@@ -155,6 +158,7 @@ public sealed partial class Siege
         Contacts.Clear();
         Shots.Clear();
         Deaths.Clear();
+        IndirectDeath = null;
         Bursts.Clear();
         SealEcho = null;
         Array.Clear(_ready);
@@ -212,6 +216,7 @@ public sealed partial class Siege
         Tick++;
         Shots.Clear();
         Deaths.Clear();
+        IndirectDeath = null;
         Bursts.Clear();
         SealEcho = null;
         if (StrikeLeft > 0) StrikeLeft--;
@@ -343,7 +348,11 @@ public sealed partial class Siege
     {
         if (unit.Health <= 0) return;
         unit.Health -= damage * (Proof == 2 && unit.Heavy ? 1.75f : 1);
-        if (unit.Health <= 0) unit.Killer = (int)source;
+        if (unit.Health <= 0)
+        {
+            unit.Killer = (int)source;
+            if (approach == null) IndirectDeath ??= unit.Position;
+        }
         unit.HitTicks = 5;
         // Burn ticks and area splash already have separate cues. Reserve the
         // tail of dense volleys for armored targets and sample before knockback.

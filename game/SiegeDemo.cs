@@ -251,6 +251,9 @@ public partial class Cinderwatch
         {
             case 2:
                 CheckStudio();
+                BreachWorld.VerifyMechanisms();
+                SiegeAudio.VerifyMix();
+                SiegeFx.VerifyImpressions();
                 bool startingMotionLimit = prefs.Reduced;
                 Command(6);
                 Command(7);

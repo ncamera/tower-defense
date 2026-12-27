@@ -396,6 +396,7 @@ public partial class Cinderwatch : Node3D
         fx.Strike(position);
         world.Pulse(position,true);
         fx.Contacts(game.Contacts);
+        sound.Contacts(game.Contacts);
     }
 
     private void Advance(Vec move)
@@ -403,6 +404,7 @@ public partial class Cinderwatch : Node3D
         int hp = game.Hp;
         game.Step(move);
         fx.Contacts(game.Contacts);
+        sound.Contacts(game.Contacts);
         if (game.StrikeLeft == 0 && game.Tick > 1 && previousCooldown > 0) sound.Play(Cue.Ready);
         previousCooldown = game.StrikeLeft;
         if (game.SealEcho is Vec stamp)
@@ -429,9 +431,8 @@ public partial class Cinderwatch : Node3D
         }
         if (game.Deaths.Count != 0)
         {
-            fx.Kills(game.Deaths);
-            sound.Play(Cue.Kill,.94f + Math.Min(7,game.Deaths.Count)*.065f);
-            if (game.Deaths.Count >= 8) sound.Play(Cue.Cash,1.07f);
+            fx.Kills(game.Deaths, game.IndirectDeath);
+            if (game.IndirectDeath.HasValue) sound.IndirectDeath();
         }
         if (hp != game.Hp) { shake = Math.Max(shake, .068f); sound.Play(Cue.Breach); }
         if (game.Phase == Stage.Day)

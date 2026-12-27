@@ -15,11 +15,11 @@ internal readonly record struct CombatClock(int SpeedPercent)
 internal partial class SiegeFx : Control
 {
     internal CombatClock Clock { get; set; } = new(100);
-    private readonly record struct Trace(Vec A, Vec B, Gear Tool, bool Bounce, float Life, float End);
+    private readonly record struct Trace(Vec A, Vec B, Gear Tool, bool Bounce, bool Arrow, float Life, float End);
     private readonly record struct Burst(Vec Center, float End);
     private readonly record struct Pop(Vec Start, float Offset, int Count, float End);
     private readonly List<Trace> lines = new(60);
-    private readonly List<Burst> bursts = new(16);
+    private readonly List<Burst> bursts = new(FlowerLimit);
     private readonly List<Pop> pops = new(8);
     private readonly Random rng = new(118);
     public int ParticleLimit { get; set; } = 315;
@@ -36,7 +36,8 @@ internal partial class SiegeFx : Control
     private static readonly Color Gold = new("edb54e"), Ivory = new("fff4d2");
     private int refundTicks;
     private float refundEnd;
-    private float now, blastEnd;
+    private float now, blastEnd, emberEnd;
+    private Vec ember;
     private Vec blast;
     private int lastGroup;
     private bool reduced;
@@ -65,7 +66,7 @@ internal partial class SiegeFx : Control
         bits.Clear();
         pops.Clear();
         lastGroup = 0;
-        blastEnd = 0;
+        blastEnd = emberEnd = 0;
     }
 
     public void Display(Siege s, int pad, int over, Gear selection, float direction,
@@ -100,18 +101,37 @@ internal partial class SiegeFx : Control
     public void Shoot(Volley shot)
     {
         Vec d = shot.To - shot.From;
-        Vec start = shot.From + (!shot.Bounce && shot.Pad >= 0 && d.LengthSquared() > 1 ? Vec.Normalize(d) * .9f : Vec.Zero);
-        float life = shot.Kind == Gear.Lance ? .21f : shot.Bounce ? .17f : .13f;
-        if (lines.Count < 60) lines.Add(new(start, shot.To, shot.Kind, shot.Bounce, life, now + life));
+        if (d.LengthSquared() < .0001f) return;
+        bool arrow = shot.Pad < 0;
+        Vec dir = Vec.Normalize(d);
+        float muzzle = shot.Kind switch { Gear.Lance => 1.76f, Gear.Flame => 1.36f, _ => 1.49f };
+        Vec start = shot.From;
+        if (!shot.Bounce && !arrow) start += dir * Math.Min(muzzle, d.Length() * .74f);
+        Vec end = shot.To;
+        if (shot.Kind is Gear.Lance or Gear.Flame)
+        {
+            // A long cut may leave the lane and re-enter it. Trim only the
+            // trailing stretch of empty scenery beyond its last possible hit.
+            float margin = Siege.Radius(shot.Kind) * 1.25f;
+            while (Vec.Dot(end - start, dir) > .5f &&
+                (end.X is < -13.6f or > 12.6f || Math.Abs(end.Y - Siege.Center(end.X)) > Siege.Width(end.X) + margin))
+                end -= dir * .2f;
+        }
+        float life = shot.Kind == Gear.Lance ? .19f : shot.Bounce ? .15f : .11f;
+        if (lines.Count < 60) lines.Add(new(start, end, shot.Kind, shot.Bounce, arrow, life, now + life));
     }
 
     public void Overprint(List<Vec> centers)
     {
         foreach (var p in centers)
         {
-            if (bursts.Count >= 16) break;
+            if (bursts.Count >= FlowerLimit) break;
+            bool nearby = false;
+            foreach (var prior in bursts)
+                if (Vec.DistanceSquared(prior.Center, p) < 2.56f) { nearby = true; break; }
+            if (nearby) continue;
             bursts.Add(new(p, now + .32f));
-            Scatter(p, 9, Fire, 146, Fleck.Wax, major:true);
+            Scatter(p, 6, Fire, 124, Fleck.Wax, major:true);
         }
     }
 
@@ -126,14 +146,23 @@ internal partial class SiegeFx : Control
     {
         blast = p;
         blastEnd = now + SealDuration;
-        Scatter(p, 32, Fire, 340, Fleck.Wax, major:true);
-        Scatter(p, 16, Gold, 400, Fleck.Paper, major:true);
+        Scatter(p, 16, Fire, 275, Fleck.Wax, major:true);
+        Scatter(p, 8, Gold, 316, Fleck.Paper, major:true);
     }
 
-    public void Kills(List<Vec> deaths)
+    public void Kills(List<Vec> deaths, Vec? indirect)
     {
         if (deaths.Count == 0) return;
-        foreach (Vec pos in deaths) Scatter(pos, 2, Ink, 82, Fleck.Ink);
+        if (indirect is Vec position && emberEnd <= now)
+        {
+            ember = position;
+            emberEnd = now + .26f;
+        }
+        // Sample the wave evenly. Hundreds of victims must not consume the
+        // entire fleck budget or create a dark cloud under the stamp.
+        int samples = Math.Min(deaths.Count, 6);
+        for (int i = 0; i < samples; i++)
+            Scatter(deaths[i * deaths.Count / samples], 2, Ink, 82, Fleck.Ink);
         if (pops.Count > 0 && now < pops[^1].End - .53f)
         {
             var prev = pops[^1];
@@ -158,17 +187,25 @@ internal partial class SiegeFx : Control
             if (aim >= 0) Guide(aim, gear, angle, sweep, 1);
         }
         foreach (var line in lines) DrawShot(line);
-        foreach (var burst in bursts)
-        {
-            float a = (burst.End - now) / .32f;
-            var center = ProjectAnchor(burst.Center, .36f);
-            float r = reduced || LowFlash ? 26 : 44 - 34 * a * a;
-            if (!LowFlash && !reduced) Rays(center, r, r + 18 * a * ImpactScale, 9, new Color(Fire, a), 3);
-            DrawCircle(center, r - 3, new Color(Fire, a * .68f), false, 4, true);
-            DrawCircle(center, r, new Color(Ink, a), false, 2, true);
-        }
+        foreach (var burst in bursts) Blossom(burst);
         if (blastEnd > now) Seal((blastEnd - now) / SealDuration);
         foreach (var mark in marks) DrawContact(mark);
+        if (emberEnd > now)
+        {
+            // An extinguished wick leaves a split black lozenge even with all
+            // sparks disabled. It cannot be confused with a fresh direct hit.
+            float a = Mathf.Min(1, (emberEnd - now) / .26f);
+            var p = ProjectAnchor(ember, .22f);
+            float gap = reduced || LowFlash ? 3 : 2 + (1 - a) * 5;
+            DrawSetTransform(p, -.3f, Vector2.One * ImpactScale);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x = side * gap;
+                DrawColoredPolygon([new(x, -9), new(x + side * 7, 0), new(x, 9)], new Color(Ink, a));
+                DrawLine(new(x, -7), new(x, 6), new Color(LowFlash ? Blue : Fire, a), 2, true);
+            }
+            DrawSetTransform(Vector2.Zero);
+        }
         if (refundEnd > now && game.Phase == Stage.Night)
         {
             float a = (refundEnd - now) / 1.15f;
@@ -185,6 +222,28 @@ internal partial class SiegeFx : Control
             Label(at, Words.T("hud.effect.kills", pop.Count), pop.Count > 6 ? Gold : Ivory, a);
         }
         if (target && game.StrikeLeft == 0) PreviewSeal();
+    }
+
+    // A wax blossom unfolds at an ignition, not at the endpoint of a volley.
+    private void Blossom(Burst burst)
+    {
+        float a = Mathf.Clamp((burst.End - now) / .32f, 0, 1);
+        float fold = reduced || LowFlash ? .55f : 1 - a * a;
+        float reach = 13 + 22 * fold;
+        var red = new Color(Fire, a * (LowFlash ? .65f : .93f));
+        var edge = new Color(Ink, a);
+        Vector2 center = ProjectAnchor(burst.Center, .36f);
+        DrawSetTransform(center, -.25f + fold * .33f, new(1, .83f));
+        for (int i = 0; i < 6; i++)
+        {
+            Vector2 stem = Vector2.FromAngle(i * Mathf.Pi / 3);
+            Vector2 petal = stem.Orthogonal() * (4 + 3 * fold) * ImpactScale;
+            Vector2 basePoint = stem * (reach - 10), tip = stem * (reach + 5);
+            DrawColoredPolygon([basePoint, tip - petal, tip, tip + petal], red);
+            DrawLine(basePoint, tip - petal, edge, 2, true);
+        }
+        DrawArc(default, reach - 7, 0, Mathf.Tau, 32, edge, 2, true);
+        DrawSetTransform(Vector2.Zero);
     }
 
     private void PreviewSeal()
@@ -260,10 +319,20 @@ internal partial class SiegeFx : Control
         if (impulse > 0)
         {
             float edge = r + 6 + 25 * (1 - impulse);
-            Rays(default, edge, edge + impulse * 33 * ImpactScale, 20, new Color(Ink, impulse), 3);
+            // Pairs of tapering cuts echo the raised wings on the breach.
+            for (int side = -1; side <= 1; side += 2)
+            for (int i = -2; i <= 2; i++)
+            {
+                var axis = Vector2.FromAngle(i * .27f) * side;
+                float length = impulse * (40 - 8 * Math.Abs(i)) * ImpactScale;
+                var root = axis * edge;
+                DrawColoredPolygon([root, root + axis * length - Vector2.Down * length * .42f,
+                    root + axis.Orthogonal() * 8], new Color(Ink, impulse));
+            }
         }
         float scale = 1 + (.15f * impulse - .17f * rebound) * ImpactScale;
-        DrawSetTransform(ProjectAnchor(blast, 0), -.15f, new Vector2(scale, .83205f * (1 - .36f * impulse)));
+        float open = reduced || LowFlash ? 1 : Mathf.SmoothStep(0, .12f, age);
+        DrawSetTransform(ProjectAnchor(blast, 0), -.15f, new Vector2(scale, .83205f * (.2f + .8f * open)));
         DrawPolyline(EyeCut, red, 4, true);
         DrawCircle(default, 9, red, false, 4, true);
         DrawSetTransform(Vector2.Zero);
@@ -273,20 +342,24 @@ internal partial class SiegeFx : Control
     {
         float a = (line.End - now) / line.Life;
         Vector2 start = ProjectAnchor(line.A, line.Bounce ? .31f : 1.04f), end = ProjectAnchor(line.B, .31f);
+        if (start.DistanceSquaredTo(end) < 1) return;
         Vector2 dir = (end - start).Normalized(), side = dir.Orthogonal();
         bool ornate = Trails && !LowFlash;
         Color edge = new(Ink, a * (LowFlash ? .65f : .94f));
         if (line.Tool == Gear.Lance)
         {
-            float gap = reduced || !ornate ? 3 : 2 + 5 * a * a;
+            // Two honed edges meet along the cut. The edges recede towards
+            // the hinge without delaying the actual contact at either end.
+            float fold = reduced || !ornate ? 0 : 1 - a;
+            Vector2 middle = start.Lerp(end, .5f - fold * .27f);
+            var bevel = side * (reduced || !ornate ? 3 : 2 + 4 * (1 - fold) * a);
+            DrawColoredPolygon([start, middle + bevel, end, middle - bevel], edge);
             if (ornate)
             {
-                DrawLine(start, end, new Color(Blue, a * .58f), 8, true);
-                DrawLine(start, end, new Color(Ivory, a), 3, true);
-                Rays(start, 6, reduced ? 12 : 10 + a * 12, 6, new Color(Ivory, a), 3);
+                var glint = new Color(Ivory, a * .95f);
+                DrawColoredPolygon([start, middle + bevel * .64f, end, middle - bevel * .55f], glint);
+                DrawLine(start, middle + bevel * .64f, new Color(Blue, a), 1.5f, true);
             }
-            DrawLine(start + side, end + side * gap, edge, 2, true);
-            DrawLine(start - side, end - side * gap, edge, 2, true);
         }
         else if (line.Tool == Gear.Flame)
         {
@@ -305,11 +378,27 @@ internal partial class SiegeFx : Control
         }
         else
         {
-            DrawLine(start, end, edge, line.Bounce ? 5 : 3, true);
+            if (line.Arrow)
+            {
+                DrawLine(start, end, edge, 2, true);
+                if (ornate)
+                {
+                    var vane = start.Lerp(end, reduced ? .65f : .51f + .48f * (1 - a));
+                    DrawColoredPolygon([vane + dir * 6, vane - dir * 6 + side * 3,
+                        vane - dir * 3, vane - dir * 6 - side * 3], new Color(Ivory, a));
+                }
+                return;
+            }
+            DrawLine(start, end, edge, line.Bounce ? 4 : 3, true);
             if (ornate)
             {
                 DrawLine(start, end, new Color(line.Bounce ? Fire : Gold, a), 1.8f, true);
-                if (line.Bounce) Rays(end, 6, 16, 6, edge, 2);
+                if (line.Bounce)
+                {
+                    var chip = start.Lerp(end, reduced ? .5f : 1 - a);
+                    DrawColoredPolygon([chip + dir * 5, chip + side * 4, chip - dir * 5, chip - side * 4],
+                        new Color(Gold, a));
+                }
             }
         }
     }

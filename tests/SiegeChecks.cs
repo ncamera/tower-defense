@@ -100,6 +100,19 @@ internal static class SiegeChecks
         Check(wax.Horde.Any(g => g.BurnTicks > 0 && g.HitTicks > 0)
             && wax.Contacts.Count == 0, "ongoing burn does not replay a direct hit");
 
+        var ember = new Siege();
+        ember.Build(2, Gear.Flame, MathF.PI / 2, false);
+        ember.StartNight();
+        while (ember.Tick < 900 && !ember.Horde.Any(g => !g.Heavy && g.BurnTicks > 0)) ember.Step(default);
+        var victim = ember.Horde.First(g => !g.Heavy && g.BurnTicks > 0);
+        ember.Buildings[2] = Gear.Empty;
+        ember.Horde.RemoveAll(g => g != victim);
+        for (int i = 0; i < 45; i++) ember.Step(default);
+        Check(ember.IndirectDeath == victim.Position && ember.Deaths.Count == 1 && ember.Contacts.Count == 0,
+            "isolated lethal burn leaves one indirect impression");
+        ember.Step(default);
+        Check(ember.IndirectDeath == null, "indirect impression clears on the next step");
+
         var seal = new Siege(0,4);
         seal.StartNight();
         for (int i = 0; i < 110; i++) seal.Step(default);
@@ -128,7 +141,8 @@ internal static class SiegeChecks
         Check(crowd.Strike(crowd.Horde[0].Position) && crowd.Contacts.Count <= Siege.ContactLimit
             && crowd.Contacts.All(hit => hit.Lethal), "bounded strike marks");
         crowd.Step(default);
-        Check(crowd.Kills == victims && crowd.Contacts.Count == 0, "cosmetic cap never limits damage");
+        Check(crowd.Kills == victims && crowd.Contacts.Count == 0 && crowd.IndirectDeath == null,
+            "stamp cleanup does not replay a death when the contact budget is exhausted");
     }
 
     private static void AimedSeal()
