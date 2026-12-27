@@ -4,63 +4,41 @@ using static Godot.Vector3;
 
 internal static class BreachPieces
 {
-    private const string Ink = "172237", Gold = "+efb94f", Stock = "+fff2cb", Red = "bd4c34", Blue = "285571";
+    private const string Ink = "112529", Gold = "+eeb256", Stock = "+fff2cb", Red = "ba4327", Blue = "27605d";
 
-    public static ArrayMesh Eye()
+    public static ArrayMesh Eyes()
     {
         var m = new BreachMesh();
-        for (int i = -1; i <= 1; i += 2)
+        foreach (int side in new[] { -1,1 })
         {
-            float height = i == 1 ? .7f : .83f;
-            for (int j = -8; j < 8; j++)
-            {
-                Vector3 Arc(float x, float factor) =>
-                    new(x * 1.58f * factor, 0, (1 - x*x) * height * i * factor);
-                var a = Arc(j/8f, 1);
-                var b = Arc((j+1)/8f, 1);
-                m.Face(Zero, a, b, Ink);
-                m.Face(Up * .016f, a * .83f + Up * .016f, b * .83f + Up * .016f, Stock);
-                if (j % 2 == 0)
-                    m.Cut(a * .96f, a * 1.18f + Back * (.28f * i), .13f, Ink);
-            }
+            var p = new Vector3(side*.56f,.035f,.015f);
+            m.Face(p+new Vector3(side*.47f,0,-.3f),p+Back*.24f,p-Right*(side*.36f),"+ffb536");
+            m.Disc(p+Up*.012f,.093f,Ink,10);
         }
-        var p = Right * .16f;
-        m.Disc(p + Up * .028f, .63f, Ink);
-        m.Ring(.53f, .06f, .04f, Gold, 24, p);
-        m.Disc(p + new Vector3(.18f,.05f,-.19f), .126f, Stock);
         return m.Bake();
     }
 
     public static ArrayMesh Platform(int rank, bool vacant = false)
     {
         var m = new BreachMesh();
-        // Two offset impressions anchor the foot even without a shadow atlas.
-        m.Disc(new(.105f,.036f,.082f), 1.095f, "1a3040", 24);
-        m.Disc(new(.065f,.039f,.052f), 1.045f, "0d1826", 24);
+        m.Spire(Zero, .96f, .91f, .13f, Ink, 12);
         if (vacant)
         {
-            m.Spire(Zero, .92f, .95f, .115f, Ink, 24);
-            m.Spire(Up * .115f, .95f, .86f, .105f, "b9915c", 24);
-            m.Disc(Up * .225f, .83f, Stock, 32);
-            m.Ring(.78f, .023f, .23f, "bb9969");
+            m.Spire(Up*.13f,.90f,.84f,.054f,"4b6961",12);
+            m.Disc(Up*.19f,.735f,"1a3d40",24);
+            m.Ring(.785f,.045f,.20f,"+c79c60",24);
             for (int i = 0; i < 2; i++)
-                m.Box(Up * (.25f + i * .008f), new(.76f,.04f,.15f), Ink, i * Mathf.Pi / 2);
+                m.Box(Up*(.214f+i*.009f),new(.65f,.034f,.099f),"+f1d18c", i*Mathf.Pi/2);
             return m.Bake();
         }
-        m.Spire(Zero, 1.01f, .98f, .19f, Ink, 24);
-        for (int i = 0; i < 16; i++)
-        {
-            var d = Right.Rotated(Down, Mathf.Tau * i / 16);
-            m.Disc(d * .88f + Up * .20f, .16f, rank == 4 ? Gold : Stock, 8);
-        }
-        m.Disc(Up * .21f, .89f, Stock, 32);
-        m.Disc(Up * .22f, .82f, Ink, 32);
-        m.Ring(.73f, .027f, .23f, "a38a73");
+        m.Spire(Up*.13f,.935f,.895f,.07f,Gold,12);
+        m.Disc(Up*.21f,.84f,Ink,24);
+        m.Ring(.76f,.032f,.23f,"a38a73");
         for (int i = 0; i < rank; i++)
         {
-            var p = Back.Rotated(Up, (i - (rank-1)*.5f) * .38f) * .91f + Up * .25f;
-            m.Disc(p, .148f, Ink, 8);
-            m.Disc(p + Up * .012f, .092f, Gold, 8);
+            var p = Back.Rotated(Up, (i - (rank-1)*.5f)*.38f)*.91f + Up*.25f;
+            m.Disc(p,.148f,Ink,8);
+            m.Disc(p+Up*.012f,.092f,Gold,8);
         }
         return m.Bake();
     }
@@ -180,7 +158,7 @@ internal static class BreachPieces
 
     public static ArrayMesh Mount()
     {
-        // A folded cobalt bird carries the printer.
+        // The lantern bearer rides a folded crane.
         var m = new BreachMesh();
         m.Spire(Up * .14f, .32f, .42f, .47f, Ink, 6);
         var neck = new Vector3(.46f,.45f,0);
@@ -190,11 +168,22 @@ internal static class BreachPieces
         m.Disc(neck + Up * .59f, .09f, Stock, 8);
         foreach (int side in new[] { -1,1 })
             m.Cut(new(-.48f,.3f,.18f * side), new(-1.06f,.49f,side * .25f), .21f, Ink);
-        m.Spire(Up * .53f, .31f, .20f, .5f, Red);
-        m.Spire(Up, .23f, .20f, .29f, Ink);
-        m.Spire(Up * 1.25f, .43f, .26f, .12f, Gold, 12);
-        m.Spire(Up * 1.37f, .24f, .13f, .2f, Stock);
-        m.Cut(Up * 1.48f, new(-.9f,1.6f,-.14f), .23f, Red);
+        m.Spire(Up*.50f,.42f,.21f,.56f,"+d63719");
+        m.Spire(Up,.23f,.20f,.29f,Ink);
+        m.Spire(Up*1.25f,.46f,.48f,.052f,Ink,16);
+        m.Spire(Up*1.30f,.465f,.061f,.25f,Gold,16);
+        for (int j=0; j<12; j++)
+            m.Cut(Up*1.313f+Right.Rotated(Up,j*Mathf.Tau/12)*.46f,Up*1.59f,.032f,"ab592c");
+        var root = new Vector3(-.10f,1.11f,0);
+        var tail = new Vector3(-1.13f,.75f,.17f);
+        m.Cut(root,tail,.47f,"+df391d",.76f);
+        m.Cut(tail,new(-1.76f,.91f,.57f),.76f,"b32b19");
+        m.Cut(root+Up*.03f,new(-1.70f,1.05f,-.32f),.25f,"+fa5828",.066f);
+        m.Cut(tail+Up*.02f,new(-.27f,1.07f,.17f),.039f,Gold);
+        var lamp = new Vector3(.42f,.75f,.63f);
+        m.Cut(Up*.88f,lamp+Up*.37f,.12f,Ink,.05f);
+        m.Spire(lamp,.156f,.181f,.27f,"+fff29a",8);
+        m.Spire(lamp+Up*.27f,.19f,.08f,.075f,Ink,8);
         return m.Bake();
     }
 
@@ -205,7 +194,7 @@ internal static class BreachPieces
         var tip = new Vector3(-.92f,.31f, .72f * side);
         var rear = new Vector3(-.47f, -.145f, 0);
         var ridge = new Vector3(-.25f, .21f, .29f * side);
-        m.Face(leading, tip, ridge, "+48779a");
+        m.Face(leading, tip, ridge, "+43746d");
         m.Face(leading, rear, ridge, Blue);
         m.Face(ridge, rear, tip, Ink);
         m.Cut(leading + Up * .014f, tip + Up * .014f, .12f, Stock);

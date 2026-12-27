@@ -1,16 +1,16 @@
 # The Last Linocut
 
-Ink imps are eating the last blank line on a living print. Cut through their ranks, melt sealing wax and press a giant eye into the paper before the ink reaches your quill. Survive three nights of 260, 600 and 1,100 imps on Windows x64.
+An owl carved from ink wakes under a red moon. Guard the lantern pass and keep the horde off the last page of your print. Survive three nights of 260, 600 and 1,100 imps on Windows x64.
 
 **Play on Windows** · On a fresh checkout, follow [Development](#development). After a local export, open `out/windows/Outpost.exe` with the adjacent PCK and data folder in place.
 
-Choose **Play** or **Continue** on the cover. **Save files** opens three independent workshops. Use the mouse or navigate menus with the arrow keys, **Enter** and **Esc**. **How to play** explains the tools. **Settings** is available before play and from pause.
+Choose **Play** or **Continue** on the cover. **Save files** opens three independent workshops. Use the mouse or navigate menus with the arrow keys, **Enter** and **Esc**. **How to play** explains the tools. **Settings** is available before play and from pause. In Graphics or Rendering, hold **P** or the preview button to inspect the frozen board.
 
 ## First print
 
 1. Choose a card or press **1–4**. Click an empty site. For weapons, aim down the road and click again. **Tab** toggles between fixed and sweeping fire. Click an existing weapon to re-aim for free. Right-click cancels aiming or sells a building for a full refund during the day.
-2. Start with **180 gold**. Each dawn adds 110 and 45 per Press. Unspent gold carries over. Sell your Presses before the final night. On days two and three, choose a free proof for that night. Staccato shortens reloads, Red Letter increases damage against heavies and Night Shift accelerates the Seal.
-3. Press **Space** to start a night. Move your rider with **WASD** or the **arrow keys** for automatic covering fire. Left-click to stamp the **Seal**. Its base recharge is seven seconds. Each of the first two heavies you catch saves half a second, or one second with Royalty. Automatic kills and repeat stamps earn no bonus.
+2. Start with **180 gold**. Each dawn adds 110 and 45 per Press. Unspent gold carries over. Sell your Presses before the final night. Day three closes new Press construction. On days two and three, choose a free proof for that night. Select it again to clear it. Staccato shortens reloads, Red Letter increases damage against heavies and Night Shift accelerates the Seal.
+3. Press **Space** to start a night. Move your rider with **WASD** or the **arrow keys** for automatic covering fire. Left-click to stamp the **Seal**. At 100% speed its base recharge is seven seconds. Each of the first two heavies you catch saves half a second, or one second with Royalty. Automatic kills and repeat stamps earn no bonus.
 4. Protect your 45 integrity. An imp reaching the gate costs one, a heavy costs three. The danger indicator adds up the damage enemies in the final stretch could still deal. **Esc** opens the menu when you are free of placement and workshop controls. **M** toggles mute and **V** reduces motion.
 
 | Key | Tool | Gold | Use it for |

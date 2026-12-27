@@ -30,8 +30,8 @@ internal partial class SiegeFx : Control
     public bool LargeText { get; set; }
     public bool HighContrast { get; set; }
     public bool LowFlash { get; set; }
-    private Color Ink => HighContrast ? Colors.Black : new(0x182336ffu);
-    private Color Blue => HighContrast ? new(0x00346affu) : new(0x284d73ffu);
+    private Color Ink => HighContrast ? Colors.Black : new(0x0b2226ffu);
+    private Color Blue => HighContrast ? new(0x00346affu) : new(0x165357ffu);
     private Color Fire => HighContrast ? new(0x861e0dffu) : new(0xb43d20ffu);
     private static readonly Color Gold = new("edb54e"), Ivory = new("fff4d2");
     private int refundTicks;
@@ -195,28 +195,33 @@ internal partial class SiegeFx : Control
 
     private void PreviewSeal()
     {
-        var pos = Point(mouse);
+        var pos = Point(mouse,0);
         float radius = Siege.StrikeRadius * 40;
-        int heavies = game.HeaviesAt(mouse);
+        int targets = 0, heavies = 0;
+        foreach (var unit in game.Horde)
+        {
+            if (Vec.DistanceSquared(unit.Position, mouse) > Siege.StrikeRadius * Siege.StrikeRadius) continue;
+            targets++;
+            if (!unit.Heavy) continue;
+            heavies++;
+            var dot = Point(unit.Position, .91f);
+            DrawCircle(dot, 5, Ink, true, -1, true);
+            DrawCircle(dot, 3, Gold, true, -1, true);
+        }
         Color color = heavies > 0 ? Fire : Blue;
         Ring(pos, radius, Ivory, HighContrast ? 7 : 4);
         Ring(pos, radius, color, HighContrast ? 4 : 2);
         DrawCircle(pos, 5, Ivory, true, -1, true);
         DrawCircle(pos, 3, Ink, true, -1, true);
-        if (heavies == 0) return;
-        foreach (var unit in game.Horde)
-        {
-            if (!unit.Heavy || Vec.DistanceSquared(unit.Position, mouse) > Siege.StrikeRadius * Siege.StrikeRadius) continue;
-            var dot = Point(unit.Position, .91f);
-            DrawCircle(dot, 5, Ink, true, -1, true);
-            DrawCircle(dot, 3, Gold, true, -1, true);
-        }
-        string text = Words.T(heavies == 1 ? "hud.effect.heavy_one" : "hud.effect.heavy_other",
-            heavies, Clock.Seconds(game.BonusTicks(heavies)));
+        string text = heavies > 0
+            ? Words.T(heavies == 1 ? "hud.effect.heavy_one" : "hud.effect.heavy_other",
+                heavies, Clock.Seconds(game.BonusTicks(heavies)))
+            : targets == 0 ? Words.T("hud.target.none")
+            : Words.T(targets == 1 ? "hud.target.one" : "hud.target.other", targets);
         int size = LargeText ? 20 : 17;
         float width = caption.GetStringSize(text, fontSize: size).X + 24;
         float x = Mathf.Clamp(pos.X - width / 2, 5, 1275 - width);
-        float y = pos.Y < 236 ? pos.Y + 98 : pos.Y - 128;
+        float y = pos.Y < 246 ? pos.Y + 98 : pos.Y - 128;
         DrawRect(new(x + 2, y + 3, width, 30), new Color(Ink, .42f));
         DrawRect(new(x, y, width, 30), Ink);
         DrawString(caption, new(x + 12, y + 21), text, fontSize: size, modulate: Ivory);
@@ -253,7 +258,7 @@ internal partial class SiegeFx : Control
         float rebound = Mathf.Sin((1 - impulse) * Mathf.Tau) * impulse;
         float a = Math.Min(1, t * 2) * (LowFlash ? .58f : .65f + .35f * impulse);
         Color red = new(Fire, a);
-        DrawSetTransform(ProjectAnchor(blast, .12f), 0, new Vector2(1, .83205f));
+        DrawSetTransform(ProjectAnchor(blast, 0), 0, new Vector2(1, .83205f));
         if (!LowFlash) DrawCircle(default, r, new Color(Ivory, a * .83f), false, 6 + impulse * 4, true);
         DrawCircle(default, r, red, false, 3 + impulse * 4, true);
         DrawCircle(default, r - 8, red, false, 2, true);
@@ -264,7 +269,7 @@ internal partial class SiegeFx : Control
             Rays(default, edge, edge + impulse * 33 * ImpactScale, 20, new Color(Ink, impulse), 3);
         }
         float scale = 1 + (.15f * impulse - .17f * rebound) * ImpactScale;
-        DrawSetTransform(ProjectAnchor(blast, .12f), -.15f, new Vector2(scale, .83205f * (1 - .36f * impulse)));
+        DrawSetTransform(ProjectAnchor(blast, 0), -.15f, new Vector2(scale, .83205f * (1 - .36f * impulse)));
         DrawPolyline(EyeCut, red, 4, true);
         DrawCircle(default, 9, red, false, 4, true);
         DrawSetTransform(Vector2.Zero);
@@ -332,8 +337,20 @@ internal partial class SiegeFx : Control
         var end = Point(p + f * reach);
         var left = Point(p + n * half) - Point(p);
         DrawColoredPolygon([start + left, end + left, end - left, start - left], new Color(tint, alpha * .15f));
-        DrawLine(start, end, tint, 2, true);
-        DrawCircle(end, 4, tint);
+        if (alpha == 1)
+        {
+            DrawLine(start,end,Ivory,5,true);
+            var axis = (end-start).Normalized();
+            Vector2 side = axis.Orthogonal()*5;
+            for (int i = 1; i <= 3; i++)
+            {
+                Vector2 tip = start.Lerp(end,.23f*i);
+                DrawPolyline([tip-axis*8-side,tip,tip-axis*8+side],tint,3,true);
+            }
+            DrawCircle(end,8,Ivory,true,-1,true);
+        }
+        DrawLine(start, end, tint, alpha == 1 ? 2.5f : 1.5f, true);
+        DrawCircle(end, 4, tint,true,-1,true);
         if (!scan) return;
         Vector2 prev = start;
         for (int i = -9; i <= 9; i++)

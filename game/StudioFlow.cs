@@ -81,6 +81,7 @@ public partial class Cinderwatch
         pointer.Configure(prefs,!paused && !automated);
         bool showBoard = !paused || next == Page.Pause || next is Page.Options or Page.Help && parent == Page.Pause;
         world.Visible = showBoard;
+        studio.JacketBackground = !showBoard;
         fx.Visible = hud.Visible = next == Page.Closed;
         hud.SessionOnly = Temporary;
         if (next == Page.Closed)
@@ -119,7 +120,7 @@ public partial class Cinderwatch
                     p.SavedUtc == default ? T("menu.files.new") :
                     T("menu.files.stats",p.Embers,System.Numerics.BitOperations.PopCount((uint)p.Plates),
                         LocalTimestamp(p.SavedUtc));
-                studio.Add(new(135,211+115*i,742,95),T("menu.files.slot",i+1,label),_=>LoadSlot(index),RowStyle.Slot,details);
+                studio.Add(new(135,211+115*i,p.Run != null ? 742 : 1003,95),T("menu.files.slot",i+1,label),_=>LoadSlot(index),RowStyle.Slot,details);
                 if (p.Run != null)
                     studio.Add(new(899,228+115*i,239,57),T("menu.files.start"),_=> Ask(T("menu.files.start"),
                         T("menu.files.replace",index+1),
@@ -224,9 +225,55 @@ public partial class Cinderwatch
         }
     }
 
+    private bool previewByKey;
+
+    private void EndBoardPreview()
+    {
+        if (!studio.ShowingBoard) return;
+        studio.Preview(false);
+        world.Visible = !studio.JacketBackground;
+    }
+
+    private bool PreviewInput(InputEvent e)
+    {
+        if (!studio.CanPreview || studio.Dragging) return false;
+        bool key = e is InputEventKey { Keycode: Key.P, Echo: false };
+        bool mouse = e is InputEventMouseButton { ButtonIndex: MouseButton.Left };
+        if (studio.ShowingBoard)
+        {
+            if ((previewByKey ? key : mouse) && !e.IsPressed() ||
+                e is InputEventKey { Keycode: Key.Escape, Pressed: true } ||
+                e is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true })
+                EndBoardPreview();
+            return true;
+        }
+        if (!e.IsPressed() || !(key || mouse && Studio.PreviewButton.HasPoint(((InputEventMouseButton)e).Position)))
+            return false;
+        if (sliderDirty) FinishSlider();
+        previewByKey = key;
+        world.Visible = true;
+        world.Display(game,-1,aim,previewAngle,ActiveTool,prefs.Reduced,0);
+        studio.Preview(true);
+        return true;
+    }
+
     private void MenuInput(InputEvent e)
     {
-        if (e is InputEventMouseButton { Pressed:false, ButtonIndex:MouseButton.Left }) studio.EndDrag();
+        if (PreviewInput(e)) return;
+        int oldCombat = prefs.Combat, oldAlerts = prefs.Alerts;
+        void Feedback()
+        {
+            if (studio.Dragging) return;
+            if (oldCombat != prefs.Combat) sound.Play(Cue.Bolt);
+            else if (oldAlerts != prefs.Alerts) sound.Play(Cue.Ready);
+            else sound.Play(Cue.Select);
+        }
+        if (e is InputEventMouseButton { Pressed:false, ButtonIndex:MouseButton.Left })
+        {
+            if (sliderDirty) FinishSlider();
+            else studio.EndDrag();
+            return;
+        }
         if (e is InputEventMouseMotion motion)
         {
             if (studio.Hover(motion.Position)) sound.Play(Cue.Hover);
@@ -235,13 +282,13 @@ public partial class Cinderwatch
         if (e is InputEventMouseButton { Pressed:true } b)
         {
             if (b.ButtonIndex == MouseButton.Right) Back();
-            else if (b.ButtonIndex == MouseButton.Left && studio.Press(b.Position)) sound.Play(Cue.Select);
+            else if (b.ButtonIndex == MouseButton.Left && studio.Press(b.Position)) Feedback();
         }
         if (e is InputEventKey { Pressed:true } key)
         {
             if (key.Echo && key.Keycode is not (Key.Up or Key.Down or Key.Left or Key.Right)) return;
             if (key.Keycode == Key.Escape) Back();
-            else if (studio.Navigate(key.Keycode,key.ShiftPressed)) sound.Play(Cue.Select);
+            else if (studio.Navigate(key.Keycode,key.ShiftPressed)) Feedback();
         }
     }
 }

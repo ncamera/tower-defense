@@ -20,15 +20,16 @@ The Last Linocut supports English (US) and Spanish (Argentina). Use consistent s
 
 ## Rendered acceptance
 
-After `./dev.ps1 export`, capture a disposable session without touching a real profile. Run from the project root in PowerShell.
+After `./dev.ps1 export`, capture a disposable session without touching a real profile. Run from the project root in PowerShell. Verify the secondary display index and replace the example index if needed.
 
 ```powershell
 $player = './out/windows/Outpost.console.exe'
+$secondary = 0
 foreach ($pose in 'menu','saves','settings','graphics','access','countdown','help','day','aim','attack','proof','book','win','loss') {
-    & $player --resolution 1280x720 --quit-after 30 -- --pose $pose --capture "$PWD/out/en-$pose.png"
-    & $player --resolution 1280x720 --quit-after 30 -- --pose $pose --capture "$PWD/out/es-$pose.png" --es --accessible
+    & $player --screen $secondary --no-focus --resolution 1280x720 --quit-after 30 -- --pose $pose --capture "$PWD/out/en-$pose.png"
+    & $player --screen $secondary --no-focus --resolution 1280x720 --quit-after 30 -- --pose $pose --capture "$PWD/out/es-$pose.png" --es --accessible
 }
-& $player --resolution 1280x720 --quit-after 30 -- --pose help --capture "$PWD/out/expanded.png" --pseudo
+& $player --screen $secondary --no-focus --resolution 1280x720 --quit-after 30 -- --pose help --capture "$PWD/out/expanded.png" --pseudo
 ```
 
 Repeat with normal Spanish and enlarged English, then test 1080p and the smallest supported window. Use `--pseudo` with a capture or `--quick` for [pseudolocalization](https://docs.godotengine.org/en/stable/tutorials/i18n/pseudolocalization.html). The custom renderer brackets and pads messages after formatting. It reveals untranslated copy and tight spaces. It is a stress tool, not a new selectable language.

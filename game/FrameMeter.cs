@@ -25,8 +25,9 @@ internal partial class FrameMeter : Control
     public override void _Draw()
     {
         var area = Bounds;
-        DrawRect(area,new Color("0d1a29ee"));
+        DrawRect(area,new Color("0b2226f5"));
+        DrawRect(new(area.Position, new Vector2(3,area.Size.Y)), new Color("f2bc62"));
         DrawString(font,area.Position + new Vector2(0,Large ? 23 : 19),T("menu.graphics.rate",Engine.GetFramesPerSecond()),
-            HorizontalAlignment.Center,area.Size.X,Large ? 20 : 16,new Color("fff7e6"));
+            HorizontalAlignment.Center,area.Size.X,Large ? 20 : 16,new Color("fff4db"));
     }
 }

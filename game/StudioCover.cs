@@ -1,133 +1,130 @@
 using Godot;
-using System;
 using static Words;
 
 internal partial class Studio
 {
-    // An original moving book jacket, built from the same ink marks as the board.
+    private Texture2D jacket = null!;
+    private static readonly Rect2 Canvas = new(0,0,1280,720);
+
+    // The registration marks, light and lettering stay separate from the print.
     private void Cover(float time)
     {
-        var random = new Random(720);
-        Color scarlet = new("d55735"), sky = new("193650"), water = new("305371"), peach = new("f5ba72");
-        DrawRect(new(0,0,1280,720),sky);
-        for (int i = 0; i < 155; i++)
+        DrawTextureRect(jacket,Canvas,false);
+        if (prefs.Contrast) DrawRect(new(0,0,470,720),new Color(Colors.Black,.88f));
+        if (!prefs.Contrast && !prefs.LowFlash)
         {
-            float x = random.Next(520,1280), y = random.Next(0,510);
-            float length = random.Next(8,90);
-            Line(x,y,x+length,y-8,new Color(water,.45f),1.3f);
-            if (i%6 == 0)
+            Vector2 flame = new(876,455);
+            float pulse = .84f + .12f * Mathf.Sin(time*2.2f) + .04f * Mathf.Sin(time*4.8f);
+            for (int i = 1; i <= 12; i++)
+                DrawCircle(flame,10+i*3.9f,new Color(Gold,.032f*pulse),true,-1,true);
+        }
+        if (!prefs.Reduced)
+        {
+            for (int i=0; i<32; i++)
             {
-                float size = 4 + 2*Mathf.Sin(i+time*.7f);
-                DrawColoredPolygon([new(x,y-size*1.6f), new(x+size*.35f,y-1),new(x+size,y),new(x,y+size*1.6f),
-                    new(x-size*.35f,y+1),new(x-size,y)],Paper);
+                float t = (time*(.024f + i%4*.007f) + i*.618f)%1;
+                float x = 492 + i*131%775 + 16*Mathf.Sin(5*t+i) - 54*t;
+                float y = 788 - t*422 - (i%4)*24;
+                float strength = Mathf.Sin(t*Mathf.Pi);
+                var p = new Vector2(x,y);
+                DrawCircle(p,3.6f,new Color(Gold,.12f*strength),true,-1,true);
+                DrawCircle(p,1+i%3*.38f,new Color(Gold,.87f*strength),true,-1,true);
             }
+            for (int i = 0; i < 6; i++)
+            {
+                float t = (time*(.039f + .003f*i) + i*.161f)%1;
+                float x = 560 + i*177%697 + 52*Mathf.Sin(i+t*11) - t*96;
+                DrawSetTransform(new(x,-36 + t*805),.7f*Mathf.Sin(i+t*15)+t*4,Vector2.One*(.48f+i%3*.15f));
+                DrawColoredPolygon([new(-12,-5),new(-3,-3),new(-4,-11),new(3,-4),
+                    new(10,-9),new(6,0),new(11,4),new(1,5),new(-6,1)],Vermilion);
+                Line(1,2,-5,9,Vermilion,1.5f);
+            }
+            DrawSetTransform(Vector2.Zero);
         }
-        Vector2 sun = new(912,294);
-        for (int i = 0; i < 94; i++)
-        {
-            Vector2 axis = Vector2.FromAngle(i * Mathf.Tau/94 + time*.009f);
-            Vector2 point = sun + axis * 224;
-            Vector2 notch = axis.Orthogonal() * (i%2 == 0 ? 5 : 2);
-            DrawColoredPolygon([point-notch, sun + axis * random.Next(252,366),point+notch],i%3 == 0 ? Gold : scarlet);
-        }
-        DrawCircle(sun,218,peach);
-        DrawCircle(sun,212,scarlet);
-        for (int i = 0; i < 56; i++)
-        {
-            float y = -205 + i*7.32f;
-            float edge = Mathf.Sqrt(210*210-y*y);
-            Line(sun.X-edge,sun.Y+y,sun.X-edge+random.NextSingle()*.37f*edge,sun.Y+y-3,peach,2);
-            Line(sun.X+edge,sun.Y+y,sun.X+edge-random.NextSingle()*.35f*edge,sun.Y+y+1,Red,3);
-        }
-        // The eye in the sun tracks the wandering ink.
-        float blink = Mathf.Clamp(Mathf.Abs(time % 6 - 5.38f)*8,.08f,1);
-        DrawSetTransform(sun + new Vector2(0,-44),-.06f,new(1,blink));
-        DrawColoredPolygon([new(-177,0),new(-73,-64),new(1,-80),new(83,-55),new(177,0),
-            new(57,74),new(-24,79),new(-106,45)],Deep);
-        DrawColoredPolygon([new(-157,0),new(-66,-52),new(4,-65),new(79,-43),new(153,0),
-            new(58,57),new(-25,62),new(-99,34)],Paper);
-        var iris = new Vector2(-11+13*Mathf.Sin(time*.6f),-1);
-        DrawCircle(iris,64,Deep);
-        DrawCircle(iris,55,Gold,false,3,true);
-        DrawCircle(iris+new Vector2(21,-20),14,Paper);
-        DrawCircle(iris+new Vector2(1,-36),5,Paper);
-        DrawSetTransform(Vector2.Zero);
-        for (int i = 0; i < 7; i++)
-        {
-            float x = 566 + i*113;
-            float top = random.Next(315,480);
-            DrawColoredPolygon([new(x-110,580),new(x+44,top),new(x+200,580)],water);
-            DrawColoredPolygon([new(x+43,top),new(x+64,550),new(x+200,580)],Blue);
-            for (int k = 0; k < 9; k++) Line(x+40+k*6,top+8+k*9,x+4+k*5,top+53+k*10,sky,2);
-        }
-        DrawColoredPolygon([new(500,421),new(698,508),new(964,534),new(1280,384),new(1280,720),new(500,720)],Ink);
-        DrawColoredPolygon([new(514,606),new(790,498),new(1051,472),new(1280,508),new(1280,720),new(514,720)],Deep);
-        for (int i = 0; i < 88; i++)
-        {
-            float x = random.Next(516,1278), y = random.Next(520,717);
-            Line(x,y,x+random.Next(15,88),y-12,sky,random.Next(1,4));
-        }
-        for (int i = 0; i < 9; i++)
-        {
-            float x = 534+93*i;
-            Leaf(new(x,740),random.Next(90,208),-.55f+.13f*i+.028f*Mathf.Sin(time+i),i%3 == 0 ? Red : water);
-        }
-        Imp(new(726,521),.68f,time+2);
-        Imp(new(1101,493),.6f,time+4);
-        Imp(new(930,508),1.22f,time);
-        Leaf(new(1242,750),277,.24f,Blue);
-        Leaf(new(738,774),233,-.72f,Blue);
-        // Torn, slightly misregistered page edge.
-        DrawRect(new(0,0,526,720),Deep);
-        DrawRect(new(0,0,518,720),Red);
-        DrawRect(new(0,0,510,720),Sheet);
-        for (int i=0;i<90;i++)
-            DrawColoredPolygon([new(509,i*8),new(random.Next(512,521),i*8+2),new(509,i*8+10)],Sheet);
-        for (int i=0;i<380;i++)
-        {
-            float x=random.Next(6,505),y=random.Next(720);
-            Line(x,y,x+random.Next(1,8),y-.6f,new Color(Blue,.08f));
-        }
-        Line(38,31,38,690,Red,2);
-        Line(43,31,43,690,Edge);
-        Line(74,64,440,64,Red,1.4f);
-        Text(76,50,T("menu.cover.tagline"),14,Red,379,small);
-        Text(72,142,T("menu.cover.first"),78,Type,386,display);
-        Text(68,225,T("menu.cover.second"),115,Type,394,display);
-        Text(77,266,subtitle,17,Blue,380);
-        Text(77,668,T("menu.cover.keys"),14,Smoke,373);
-        Line(74,683,440,683,Red,1.4f);
+
+        Text(79,67,T("menu.cover.tagline"),14,Gold,352,small);
+        Line(78,83,332,83,new Color(Gold,.64f));
+        Diamond(342,83,4,Gold);
+        Text(74,144,T("menu.cover.first"),70,Pale,359,display);
+        Text(69,232,T("menu.cover.second"),124,Pale,399,display);
+        Text(79,272,subtitle,19,LightJade,374);
+        Line(78,643,259,643,new Color(Jade,.48f));
+        Text(79,672,T("menu.cover.keys"),15,LightJade,379);
     }
 
-    private void Leaf(Vector2 foot,float length,float lean,Color color)
+    private void Diamond(float x,float y,float r,Color tint) =>
+        DrawColoredPolygon([new(x-r,y),new(x,y-r),new(x+r,y),new(x,y+r)],tint);
+
+    // Clipped tips and a second, slightly offset impression echo the printed roofs.
+    private void Ticket(Rect2 box,Color fill,Color rim)
     {
-        DrawSetTransform(foot,lean);
-        Line(0,0,0,-length,Gold,2);
-        for (int i=0;i<9;i++)
-        {
-            float y = -i*length*.1f, w = 36 - i*2.6f;
-            for(int s=-1;s<=1;s+=2)
-                DrawColoredPolygon([new(2*s,y),new(w*s,y-48),new(w*s*.82f,y-14),new(s*2,y+11)],color);
-        }
-        DrawSetTransform(Vector2.Zero);
+        float x=box.Position.X,y=box.Position.Y,u=box.End.X,v=box.End.Y;
+        Vector2[] points = [new(x,y+6),new(x+8,y),new(u-7,y),new(u,y+7),
+            new(u,v-7),new(u-8,v),new(x+7,v),new(x,v-7)];
+        DrawColoredPolygon(points,fill);
+        DrawPolyline(points,rim,1.4f,true);
+        DrawLine(points[^1],points[0],rim,1.4f,true);
     }
 
-    private void Imp(Vector2 foot,float scale,float t)
+    private void Lantern(float x,float y,Color glow,Color bars)
     {
-        DrawSetTransform(foot+Vector2.Up*3*Mathf.Sin(t*1.8f),-.06f+.02f*Mathf.Sin(t),Vector2.One*scale);
-        DrawColoredPolygon([new(-80,57),new(-113,22),new(-74,-46),new(-88,-119),new(-32,-78),
-            new(39,-82),new(94,-135),new(78,-43),new(113,10),new(81,59),new(9,77)],Deep);
-        DrawColoredPolygon([new(-84,-106),new(-46,-70),new(-70,-49)],Blue);
-        DrawColoredPolygon([new(88,-126),new(73,-64),new(51,-77)],Blue);
-        for (int s=-1;s<=1;s+=2)
+        Line(x,y-21,x,y-12,glow,1.5f);
+        Line(x,y+12,x,y+21,glow,1.5f);
+        DrawCircle(new(x,y),11,glow,true,-1,true);
+        for (int j=-1;j<=1;j++) Line(x-11,y+j*5,x+11,y+j*5,bars,1);
+        for (int s=-1;s<=1;s+=2) Line(x-7,y+s*12,x+7,y+s*12,glow,3);
+        Diamond(x,y+21,2.6f,glow);
+    }
+
+    private void CoverAction(Row row,int index,bool hot)
+    {
+        Rect2 r=row.Box;
+        float x=r.Position.X, y=r.GetCenter().Y;
+        if (index == 0)
         {
-            for (int i=0;i<7;i++) Line(s*(72+i*3),-38+i*10,s*(48+i*3),-50+i*10,Blue,3);
-            DrawColoredPolygon([new(9*s,-26),new(54*s,-48),new(51*s,-13),new(24*s,6),new(12*s,3)],Paper);
-            DrawCircle(new(26*s,-14),7,Gold);
-            DrawColoredPolygon([new(47*s,45),new(56*s,16),new(68*s,38)],Paper);
+            Ticket(new(r.Position+new Vector2(0,4),r.Size),Red,Red);
+            Ticket(r,hot ? Sun : Gold,hot ? Pale : Gold);
+            Line(x+16,y-24,x+347,y-24,new Color(Ink,.48f));
+            Line(x+16,y+24,x+347,y+24,new Color(Ink,.48f));
+            DrawColoredPolygon([new(x+29,y-10),new(x+29,y+10),new(x+43,y)],Ink);
+            Text(x+64,y+9,row.Label,27,Ink,245,strong);
+            if (hot) Chev(r.End.X-29,y,1,Ink);
+            return;
         }
-        DrawColoredPolygon([new(-75,29),new(47,41),new(78,29),new(61,58),new(-13,68),new(-83,49)],Red);
-        Line(-68,37,27,47,Gold,3);
+        if (hot)
+        {
+            Ticket(r,Blue,Gold);
+            Chev(r.End.X-29,y,1,Gold);
+        }
+        Color accent=hot ? Gold : Jade;
+        DrawSetTransform(new(x+34,y));
+        switch(index)
+        {
+            case 1:
+                DrawRect(new(-11,-8,18,14),accent,false,2);
+                Line(-7,10,11,10,accent,2);
+                Line(11,10,11,-4,accent,2);
+                Line(-7,-3,2,-3,accent,1.6f);
+                Line(-7,1,0,1,accent,1.6f);
+                break;
+            case 2:
+                for (int j=-1;j<=1;j++)
+                {
+                    Line(-11,j*8,11,j*8,accent,1.5f);
+                    DrawCircle(new(j==0?5:-4,j*8),3.5f,accent,true,-1,true);
+                }
+                break;
+            case 3:
+                for (int s=-1;s<=1;s+=2)
+                    DrawPolyline([new(0,10),new(11*s,7),new(11*s,-9),new(0,-6),new(0,10)],accent,1.7f,true);
+                break;
+            case 4:
+                DrawPolyline([new(1,10),new(-9,10),new(-9,-10),new(1,-10)],accent,1.8f,true);
+                Line(-3,0,10,0,accent,1.8f);
+                Chev(7,0,1,accent);
+                break;
+        }
         DrawSetTransform(Vector2.Zero);
+        Text(x+64,y+8,row.Label,22,hot ? Gold : Pale,257,hot?strong:body);
     }
 }

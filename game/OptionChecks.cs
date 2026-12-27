@@ -21,6 +21,29 @@ public partial class Cinderwatch
         studio.Press(new(540,220));
         if (prefs.Quality != 1 || prefs.ShadowLevel != 0 || studio.ActiveAt(new(540,220)))
             throw new InvalidOperationException("Label click erased graphics overrides.");
+        int tick = game.Tick;
+        int focus = studio.Focus;
+        MenuInput(new InputEventKey { Keycode = Key.P, Pressed = true });
+        MenuInput(new InputEventKey { Keycode = Key.Right, Pressed = true });
+        if (!studio.ShowingBoard || !world.Visible || !paused || prefs.Quality != 1)
+            throw new InvalidOperationException("Preview changed settings or resumed combat.");
+        MenuInput(new InputEventKey { Keycode = Key.P });
+        if (studio.ShowingBoard || game.Tick != tick || studio.Focus != focus)
+            throw new InvalidOperationException("Keyboard preview failed to restore settings.");
+        MenuInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true,
+            Position = Studio.PreviewButton.GetCenter() });
+        if (!studio.ShowingBoard) throw new InvalidOperationException("Preview button missed.");
+        MenuInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Position = new(540,220) });
+        if (studio.ShowingBoard || game.Tick != tick || studio.Focus != focus)
+            throw new InvalidOperationException("Pointer preview release modified the focused option.");
+        Options(DisplayTab);
+        MenuInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true,
+            Position = new(915,500) });
+        MenuInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left });
+        MenuInput(new InputEventKey { Keycode = Key.P, Pressed = true });
+        if (!studio.ShowingBoard || sliderDirty || prefs.Brightness != 75 || world.Brightness != .75f)
+            throw new InvalidOperationException("Immediate preview after a brightness drag failed.");
+        MenuInput(new InputEventKey { Keycode = Key.P });
         int before = renderChanges;
         Options(SoundTab);
         studio.Press(new(915,276));

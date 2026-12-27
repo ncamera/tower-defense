@@ -47,6 +47,16 @@ public partial class Cinderwatch
             RenderingServer.FramePostDraw += Capture;
         }
         if (verify || pose == "day" || checkDisplay) return;
+        if (pose is "preview" or "dim" or "bright")
+        {
+            parent = Page.Cover;
+            tab = DisplayTab;
+            prefs.Brightness = pose == "dim" ? 75 : pose == "bright" ? 125 : 100;
+            ApplyPreferences();
+            ShowPage(Page.Options,Sections.Length+5);
+            MenuInput(new InputEventKey { Keycode = Key.P, Pressed = true });
+            return;
+        }
         if (pose == "countdown")
         {
             displayTime = 1;
@@ -125,7 +135,11 @@ public partial class Cinderwatch
         else
         {
             for (int i = 0; i < 360; i++) game.Step(default);
-            if (pose == "pause") ShowPage(Page.Pause);
+            if (pose == "pause")
+            {
+                world.Display(game,-1,-1,0,selected,prefs.Reduced,0);
+                ShowPage(Page.Pause);
+            }
         }
     }
 

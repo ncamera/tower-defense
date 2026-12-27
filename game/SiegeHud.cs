@@ -12,13 +12,17 @@ public partial class SiegeHud : Control
     public Vector2 Pointer { get; set; }
     internal FrameMeter? Meter { get; set; }
     internal CombatClock Clock { get; set; } = new(100);
-    private Color Ink => HighContrast ? Colors.Black : new(0x182336ffu);
-    private Color Paper => HighContrast ? Colors.White : new(0xf2e5c9ffu);
-    private Color Pale => HighContrast ? Colors.White : new(0xfff8e7ffu);
-    private Color Blue => HighContrast ? new(0x002557ffu) : new(0x284d73ffu);
-    private Color Rust => HighContrast ? new(0x731209ffu) : new(0x95382bffu);
-    private Color Faded => HighContrast ? Colors.Black : new(0x474642ffu);
-    private static readonly Color Red = new("bb5036"), Gold = new("ecb64d"), Light = new("d9cdb5");
+    private Color Ink => HighContrast ? Colors.Black : new(0x0b2226ffu);
+    private Color Paper => HighContrast ? Colors.White : new(0xf5e6c7ffu);
+    private Color Pale => HighContrast ? Colors.White : new(0xfff4dbffu);
+    private Color Teal => HighContrast ? new(0x102832ffu) : new(0x21494affu);
+    private Color Edge => HighContrast ? Colors.White : new(0x537772ffu);
+    private Color Jade => HighContrast ? Colors.White : new(0xa2cec0ffu);
+    private Color Faded => HighContrast ? Colors.White : new(0xabbfb4ffu);
+    private Color Brass => HighContrast ? Gold : new(0xb69258ffu);
+    private Color Warning => HighContrast ? new(0xffc99affu) : new(0xff9d7bffu);
+    private static readonly Color Rust = new("803325"), Red = new("da5536"), Gold = new("f2bc62");
+    private Texture2D landscape = null!;
     private static readonly Rect2 Menu = new(1124, 14, 136, 48),
         ActionBox = new(1000, 634, 260, 72), AimMode = new(828, 634, 158, 72),
         Cancel = new(853, 598, 116, 29), BookButton = new(935, 14, 174, 48),
@@ -63,6 +67,7 @@ public partial class SiegeHud : Control
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;
+        landscape = GD.Load<Texture2D>("res://LanternPass.png");
         body = PrintFonts.Body();
         bold = PrintFonts.Body(700);
         label = PrintFonts.Body(600);
@@ -148,7 +153,7 @@ public partial class SiegeHud : Control
         }
         else
         {
-            Sheet(625, 720, Paper);
+            Rail(625, 720);
             if (battle.Phase == Stage.Day) BuildTray();
             else NightTray();
         }
@@ -158,51 +163,53 @@ public partial class SiegeHud : Control
     private void Header()
     {
         bool day = battle.Phase == Stage.Day;
-        Sheet(0, 76, Paper);
-        DrawRect(new(0, 0, 238, 76), Ink);
-        Eye(38, 38, Paper, Gold, .98f);
-        Title(75, 38, T(day ? "hud.header.day" : "hud.header.night", battle.Night), 31, Pale, max: 151);
-        Tag(76, 60, T("hud.header.edition", Numerals[battle.Edition]), Gold, max: 152);
-        Cut(237, 0, 236, 75, Rust, 3);
-        Tag(264, 32, T("hud.header.gate"), Faded, max: 79);
-        Text(400, 33, T("hud.header.integrity", battle.Hp, Siege.MaxHp), 17, Ink.Lerp(Rust, hitPulse), true, max: 90);
-        Bar(264, 46, 174, (float)battle.Hp / Siege.MaxHp, battle.Hp < 18 ? Rust : Blue, 9);
+        Rail(0, 76);
+        Horizon(day);
+        Title(82, 38, T(day ? "hud.header.day" : "hud.header.night", battle.Night), 31, Pale, max: 157);
+        Tag(83, 59, T("hud.header.edition", Numerals[battle.Edition]), Gold, max: 152);
+        Rule(246);
+        Tag(265, 32, T("hud.header.gate"), Jade, max: 79);
+        Text(397, 33, T("hud.header.integrity", battle.Hp, Siege.MaxHp), 18, Pale.Lerp(Warning, hitPulse), true, max: 92);
+        Bar(265, 46, 177, (float)battle.Hp / Siege.MaxHp, battle.Hp < 18 ? Warning : Jade, 9);
         Rule(462);
         int left = battle.Count - battle.Spawned + battle.Horde.Count;
-        Tag(533, 29, T(day ? "hud.header.incoming" : "hud.header.remaining"), Faded, true, 130);
-        Text(533, 57, T("hud.header.count", left), 22, Ink, true);
-        Rule(605);
-        Tag(666, 29, T("hud.header.slain"), Faded, true, 110);
-        Text(666, 57, T("hud.header.count", battle.Kills), 22 + Pop(killPulse, 1), Ink, true);
-        Rule(727);
-        Tag(778, 29, T("hud.header.gold"), Faded, true, 86);
-        Coin(753, 49, 9 + Pop(goldPulse));
-        Text(793, 57, battle.Gold.ToString(Culture), 22 + Pop(goldPulse, 1), Ink, true, max: 58);
-        Rule(830);
+        Tag(536, 28, T(day ? "hud.header.incoming" : "hud.header.remaining"), Jade, true, 130);
+        Text(536, 56, T("hud.header.count", left), 22, Pale, true);
+        Tag(658, 28, T("hud.header.slain"), Jade, true, 108);
+        Text(658, 56, T("hud.header.count", battle.Kills), 22 + Pop(killPulse, 1), Pale, true);
+        Rule(722);
+        Tag(778, 28, T("hud.header.gold"), Jade, true, 86);
+        Coin(751, 49, 9 + Pop(goldPulse));
+        Text(791, 56, battle.Gold.ToString(Culture), 22 + Pop(goldPulse, 1), Gold, true, max: 58);
         bool canToggle = CanOpen && !Finished;
         float x = canToggle ? 883 : 959;
         int pending = Finished ? 0 : battle.Reward;
         string balance = pending > 0 ? T("hud.header.pending", bank, pending) : T("hud.header.count", bank);
-        Tag(x, 29, T(SessionOnly ? "hud.header.unsaved" : "hud.header.ink"), SessionOnly ? Rust : Faded, true, canToggle ? 94 : 200);
-        Text(x, 57, balance, 22 + Pop(inkPulse, 1), Blue, true, max: canToggle ? 91 : 210);
+        Tag(x, 29, T(SessionOnly ? "hud.header.unsaved" : "hud.header.ink"), SessionOnly ? Warning : Jade, true, canToggle ? 94 : 200);
+        Text(x, 57, balance, 22 + Pop(inkPulse, 1), Pale, true, max: canToggle ? 91 : 210);
         if (canToggle)
         {
             Surface(BookButton, 9, Book);
-            Text(1000, 44, T(Book ? "hud.action.close" : "hud.action.workshop"), 17, Book ? Pale : Ink, true, max: 111);
+            Text(1000, 44, T(Book ? "hud.action.close" : "hud.action.workshop"), 17, Book ? Ink : Pale, true, max: 111);
             Key(1069, 27, "B", 26);
         }
         Surface(Menu, 17);
         if (muted)
         {
             DrawColoredPolygon([new(1138, 34), new(1143, 34), new(1149, 29), new(1149, 47),
-                new(1143, 42), new(1138, 42)], Ink);
-            Cut(1137, 48, 1156, 28, Rust, 3);
+                new(1143, 42), new(1138, 42)], Pale);
+            Cut(1137, 48, 1156, 28, Warning, 3);
         }
-        else for (int i = 0; i < 3; i++) Cut(1138, 31 + i * 7, 1156, 31 + i * 7, Ink);
-        Text(1205, 44, T("hud.action.menu"), 17, Ink, true, max: 88);
+        else for (int i = 0; i < 3; i++) Cut(1138, 31 + i * 7, 1156, 31 + i * 7, Pale);
+        Text(1205, 44, T("hud.action.menu"), 17, Pale, true, max: 88);
     }
 
-    private void Rule(float x) => Cut(x, 17, x - 1, 59, Faded.Lerp(Paper, .6f), 1);
+    private void Rule(float x, int y = 37)
+    {
+        Cut(x, y - 20, x, y - 6, Edge, 1);
+        Diamond(x, y, 4, Brass);
+        Cut(x, y + 6, x, y + 20, Edge, 1);
+    }
 
     private void Hint(string message)
     {
@@ -211,7 +218,7 @@ public partial class SiegeHud : Control
         if (message.Length == 0) return;
         float x = aimPad >= 0 ? 552 : 640;
         float width = Math.Min(body.GetStringSize(message, fontSize: LargeText ? 18 : 15).X + 40, aimPad >= 0 ? 572 : 970);
-        Block(new(x - width / 2, 597, width, 30), Ink, Ink, false);
+        Block(new(x - width / 2, 597, width, 30), Ink, Brass, false);
         Text(x, 618, message, 15, Pale, true, body, max: width - 18);
     }
 
@@ -224,6 +231,8 @@ public partial class SiegeHud : Control
             : press ? "hud.hint.place_press"
             : "hud.hint.place";
         Hint(hover switch {
+            >= 1 and <= 4 when Siege.Cost((Gear)hover) > battle.Gold =>
+                T("hud.hint.shortfall", T(Tools[hover - 1]), Siege.Cost((Gear)hover) - battle.Gold),
             1 => T(Owned(1) ? "hud.hint.type_upgraded" : "hud.hint.type"),
             2 => T("hud.hint.shears"),
             3 => T("hud.hint.wax"),
@@ -237,7 +246,7 @@ public partial class SiegeHud : Control
         if (aiming)
         {
             Surface(Cancel, 13);
-            Text(911, 619, T("hud.action.cancel"), 15, Ink, true, max: 104);
+            Text(911, 619, T("hud.action.cancel"), 15, Pale, true, max: 104);
         }
         if (battle.Night > 1) Proofs();
         for (int i = 0; i < 4; i++)
@@ -249,27 +258,30 @@ public partial class SiegeHud : Control
             float x = box.Position.X, y = box.Position.Y;
             if (gear == Gear.Mill && battle.Night == 3)
             {
-                Emblem(i, x + 28, y + 35, Faded, Faded, Paper, .91f);
+                Emblem(i, x + 28, y + 35, Faded, Edge, Ink, .82f);
                 Text(x + 56, y + 30, T(Tools[i]), 19, Faded, max: 125);
                 Text(x + 56, y + 56, T("hud.trait.closed"), 15, Faded, max: 125);
                 continue;
             }
-            Color face = Surface(box, i + 1, active);
-            Color letters = active ? Pale : Ink;
-            Emblem(i, x + 28, y + 35, letters, active ? Gold : Rust, face, .91f);
+            bool enough = battle.Gold >= price;
+            Color face = Surface(box, i + 1, active, dim: !enough && !active);
+            Color letters = active ? Ink : Pale;
+            Emblem(i, x + 28, y + 35, active || enough ? letters : Faded,
+                active ? Rust : enough ? Gold : Edge, face, .86f);
             Text(x + 56, y + 30, T(Tools[i]), 19, letters, max: 92);
             Key(x + 155, y + 10, (i + 1).ToString(Culture));
             Coin(x + 64, y + 50, 7);
-            Text(x + 76, y + 56, price.ToString(Culture), 15, battle.Gold >= price ? letters : active ? Gold : Rust);
+            Text(x + 76, y + 56, price.ToString(Culture), 15, enough ? letters : active ? Rust : Warning);
+            if (!enough) Cut(x + 74, y + 59, x + 96, y + 59, active ? Rust : Warning, 2);
             string trait = gear == Gear.Mill ? T("hud.trait.income", Siege.MillBonus) : T(Traits[i]);
-            Text(x + 106, y + 56, trait, 14, letters, max: 80);
+            Text(x + 106, y + 56, trait, 14, active ? Ink : Jade, max: 80);
         }
         if (!press)
         {
             Surface(AimMode, 12);
-            Tag(842, 659, T("hud.aim.title"), Faded, max: 76);
+            Tag(842, 659, T("hud.aim.title"), Jade, max: 76);
             Key(930, 644, T("hud.key.tab"), 43);
-            Text(842, 689, T(sweep ? "hud.aim.sweeping" : "hud.aim.fixed"), 18, Ink, max: 136);
+            Text(842, 689, T(sweep ? "hud.aim.sweeping" : "hud.aim.fixed"), 18, Pale, max: 136);
         }
         else Text(905, 676, T("hud.aim.passive"), 18, Faded, true, max: 140);
         ActionButton();
@@ -281,7 +293,7 @@ public partial class SiegeHud : Control
 
     private void Proofs()
     {
-        Block(new(159, 84, 170, 52), Ink, Ink, false);
+        Block(new(159, 84, 170, 52), Ink, Brass, false);
         Tag(244, 105, T("hud.proof.optional"), Gold, true, 159);
         Text(244, 126, T("hud.proof.duration"), 14, Pale, true, max: 160);
         for (int i = 0; i < 3; i++)
@@ -290,34 +302,40 @@ public partial class SiegeHud : Control
             float x = box.GetCenter().X;
             bool active = battle.Proof == i + 1;
             Surface(box, i + 14, active);
-            Text(x, 105, T(Defense.PrintTree.ProofNames[i + 1]), 16, active ? Pale : Ink, true, max: 182);
-            Text(x, 126, ProofEffect(i + 1), 14, active ? Pale : Ink, true, max: 187);
+            Text(x, 105, T(Defense.PrintTree.ProofNames[i + 1]), 16, active ? Ink : Pale, true, max: 182);
+            Text(x, 126, ProofEffect(i + 1), 14, active ? Ink : Pale, true, max: 187);
         }
     }
 
     private void NightTray()
     {
         Hint("");
-        Tag(34, 657, T("hud.rider.title"), Faded, max: 128);
-        Text(34, 688, T("hud.rider.automatic"), 18, Ink, max: 130);
+        Tag(34, 657, T("hud.rider.title"), Jade, max: 128);
+        Text(34, 688, T("hud.rider.automatic"), 18, Pale, max: 130);
         string movement = MovementKeys;
         for (int i = 0; i < 4; i++) Key(169 + i * 31, 658, movement[i].ToString(), 26);
-        Cut(304, 643, 303, 695, Light);
-        Eye(353, 668, Pale, strikeReady ? Rust : Faded, 1 + Pop(readyPulse) * .05f);
-        Tag(397, 655, T("hud.seal.title"), Faded, max: 90);
-        Bar(502, 646, 172, 1 - (float)battle.StrikeLeft / battle.StrikeTicks, strikeReady ? Blue : Rust);
+        Rule(304, 670);
+        Eye(353, 668, Pale, strikeReady ? Gold : Edge, 1 + Pop(readyPulse) * .05f);
+        Tag(397, 655, T("hud.seal.title"), Jade, max: 90);
+        Bar(502, 646, 172, 1 - (float)battle.StrikeLeft / battle.StrikeTicks, strikeReady ? Gold : Jade);
         Text(397, 681, strikeReady ? T("hud.seal.ready") : T("hud.seal.recharge", Clock.Countdown(battle.StrikeLeft)),
-            19, strikeReady ? Blue : Ink, max: 290);
-        Text(397, 704, T("hud.seal.hint"), 14, Faded, max: 290);
-        Cut(706, 643, 707, 695, Light);
+            19, strikeReady ? Gold : Pale, max: 290);
+        if (Hints) Text(397, 704, T("hud.seal.hint"), 14, Faded, max: 290);
+        Rule(707, 670);
         int damage = battle.GateDanger;
-        if (damage > 0) DrawRect(new(724, 643, 5, 52), Rust);
-        Tag(743, 657, T("hud.gate.threat"), damage > 0 ? Rust : Faded, max: 236);
-        Text(743, 688, damage > 0 ? T("hud.gate.damage", damage) : T("hud.gate.clear"), 19,
-            damage > 0 ? Rust : Blue, max: 239);
+        if (damage > 0)
+        {
+            // The alert is inked across the rail, without a raised button edge.
+            DrawColoredPolygon([new(720, 630), new(987, 630), new(968, 676),
+                new(978, 661), new(959, 720), new(720, 720)], Rust);
+            Cut(724, 635, 724, 715, Warning, 2);
+            Diamond(725, 653, 6, Gold);
+        }
+        Tag(743, 657, T("hud.gate.threat"), damage > 0 ? Gold : Jade, max: 226);
+        Text(743, 688, damage > 0 ? T("hud.gate.damage", damage) : T("hud.gate.clear"), 19, Pale, max: 229);
         if (battle.Proof > 0)
         {
-            Block(ProofBanner, Ink, Ink, false);
+            Block(ProofBanner, Ink, Brass, false);
             Tag(640, 105, T("hud.proof.active", T(Defense.PrintTree.ProofNames[battle.Proof]).ToUpper(Culture)), Gold, true, 262);
         }
         ActionButton();
@@ -335,11 +353,11 @@ public partial class SiegeHud : Control
         Surface(ActionBox, 5, primary: day);
         if (!day)
         {
-            Cut(1024, 659, 1024, 677, Ink, 5);
-            Cut(1034, 659, 1034, 677, Ink, 5);
+            Cut(1024, 659, 1024, 677, Pale, 5);
+            Cut(1034, 659, 1034, 677, Pale, 5);
         }
         else DrawColoredPolygon([new(1023, 658), new(1038, 668), new(1023, 678)], Ink);
-        Text(1050, noProof ? 668 : 677, T(day ? "hud.action.start" : "hud.action.pause"), 19, Ink, max: 117);
+        Text(1050, noProof ? 668 : 677, T(day ? "hud.action.start" : "hud.action.pause"), 20, day ? Ink : Pale, max: 117);
         if (noProof) Tag(1050, 691, T("hud.action.without_proof"), Rust, max: 119);
         Key(1175, 658, T("hud.key.space"), 72);
     }

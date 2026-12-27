@@ -8,6 +8,7 @@ public partial class Cinderwatch
     private int oldResolution;
     private bool oldFullscreen;
     private bool sliderDirty;
+    private Cue? volumeSample;
     private Vector2I oldSize, oldPosition;
     private readonly record struct RenderSettings(int Scale,int Aa,int Quality,int Shadows,int Limit,bool Vsync);
     private RenderSettings? appliedRender;
@@ -69,12 +70,14 @@ public partial class Cinderwatch
     private void SavePreferences()
     {
         sliderDirty = false;
+        volumeSample = null;
         if (!Isolated && preferencesWritable) preferencesFailed = !prefs.Store(preferenceFile,preferenceLease);
     }
 
     private void FinishSlider()
     {
         studio.EndDrag();
+        if (volumeSample is Cue cue && !background) sound.Play(cue);
         SavePreferences();
         if (page == Page.Options) ShowPage(Page.Options,studio.Focus);
     }
@@ -166,6 +169,7 @@ public partial class Cinderwatch
             _ => "menu.options.hint"
         };
         studio.Begin(Page.Options,prefs,T("menu.action.settings"),T(help),tab);
+        studio.CanPreview = tab is DisplayTab or RenderTab;
         studio.PreviewPen = tab == MouseTab && prefs.CustomPointer;
         for (int i = 0; i < Sections.Length; i++)
         {
@@ -183,18 +187,18 @@ public partial class Cinderwatch
             ShowPage(Page.Options,studio.Focus);
         }
         void Option(string name,string value,Action<int> action,int bar=-1,bool display=false,
-            Action<float>? slide=null,string? blocked=null)
+            Action<float>? slide=null,string? blocked=null,bool? toggle=null)
         {
             studio.Add(new(446,y,703,47),T(name),blocked != null ? null : step=>{
                 action(step);
                 if (!display) Changed();
             },RowStyle.Option,blocked == null || display ? value : T("menu.options.saved",value),
-                bar,slide,blocked == null ? "" : T(blocked));
+                bar,slide,blocked == null ? "" : T(blocked),toggle);
             y+=56;
         }
         void Toggle(string name,bool current,Action change,string? blocked=null) =>
-            Option(name,T(current ? "menu.options.on" : "menu.options.off"),_=>change(),blocked:blocked);
-        void Level(string name,int current,Action<int> set,int min=0,int max=100,string? blocked=null)
+            Option(name,T(current ? "menu.options.on" : "menu.options.off"),_=>change(),blocked:blocked,toggle:current);
+        void Level(string name,int current,Action<int> set,int min=0,int max=100,string? blocked=null,Cue? sample=null)
         {
             Option(name,Percent(current),d=>set(Math.Clamp(current+d*5,min,max)),
                 (current-min)*100/(max-min),slide:ratio=>{
@@ -204,6 +208,7 @@ public partial class Cinderwatch
                     // Update the preview live. Commit once on release.
                     ApplyPreferences();
                     sliderDirty = true;
+                    volumeSample = sample;
                     ShowPage(Page.Options,studio.Focus);
                 },blocked:blocked);
         }
@@ -243,10 +248,10 @@ public partial class Cinderwatch
                 break;
             case SoundTab:
                 Toggle("menu.sound.mute",prefs.Muted,()=>prefs.Muted=!prefs.Muted);
-                Level("menu.sound.volume",prefs.Master,v=>prefs.Master=v);
-                Level("menu.sound.combat",prefs.Combat,v=>prefs.Combat=v);
-                Level("menu.sound.interface",prefs.Interface,v=>prefs.Interface=v);
-                Level("menu.sound.alerts",prefs.Alerts,v=>prefs.Alerts=v);
+                Level("menu.sound.volume",prefs.Master,v=>prefs.Master=v,sample:Cue.Select);
+                Level("menu.sound.combat",prefs.Combat,v=>prefs.Combat=v,sample:Cue.Bolt);
+                Level("menu.sound.interface",prefs.Interface,v=>prefs.Interface=v,sample:Cue.Select);
+                Level("menu.sound.alerts",prefs.Alerts,v=>prefs.Alerts=v,sample:Cue.Ready);
                 Toggle("menu.sound.duck",prefs.Duck,()=>prefs.Duck=!prefs.Duck);
                 Toggle("menu.sound.background",prefs.MuteBackground,()=>prefs.MuteBackground=!prefs.MuteBackground);
                 break;

@@ -21,7 +21,7 @@ public partial class BreachWorld : Node3D
     private ArrayMesh vacant = null!, calmLamp = null!, warningLamp = null!;
     private MeshInstance3D lamps = null!, leftWing = null!, rightWing = null!;
     private MultiMesh grunts = null!, giants = null!;
-    private MeshInstance3D eye = null!, mount = null!, aura = null!, locator = null!;
+    private MeshInstance3D eyes = null!, mount = null!, aura = null!, locator = null!;
     private Point lastRider;
     private float dusk, time, riderAngle = Mathf.Pi, step, flight, wingKick;
     private float lastBrightness, lastRecoil;
@@ -83,7 +83,7 @@ public partial class BreachWorld : Node3D
         {
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, VertexColorUseAsAlbedo = true
         };
-        eye = Model(BreachPieces.Eye(), BreachLandscape.Sun + Up * .05f);
+        eyes = Model(BreachPieces.Eyes(), BreachLandscape.Mask + Up * .31f);
         for (int i = 0; i < platforms.Length; i++) platforms[i] = BreachPieces.Platform(i);
         vacant = BreachPieces.Platform(0, true);
         var leftBlade = BreachPieces.Blade(-1);
@@ -148,7 +148,7 @@ public partial class BreachWorld : Node3D
     private void Light(float shade)
     {
         dusk = shade;
-        sun.LightColor = new Color(1f, .99f, .96f).Lerp(new Color(.91f, .96f, 1f), dusk);
+        sun.LightColor = new Color(1f, .98f, .94f).Lerp(new Color(.88f, .99f, 1f), dusk);
         surface.SetShaderParameter("dusk", shade);
         terrain.SetShaderParameter("dusk", shade);
         crowd.SetShaderParameter("dusk", shade);
@@ -219,7 +219,7 @@ public partial class BreachWorld : Node3D
             sea.SetShaderParameter("phase", time);
         }
         float blink = reduced ? 0 : Mathf.Max(0, 1 - Mathf.Abs(time % 4.8f - 4.5f) * 7.5f);
-        eye.Scale = new(1, 1, 1 - .96f * blink);
+        eyes.Scale = new(1, 1, 1 - .96f * blink);
         float night = s.Phase == Stage.Day ? 0 : 1;
         if (dusk != night) Light(reset || reduced ? night : Mathf.MoveToward(dusk, night, dt * 1.45f));
         if (reset || lastTick != s.Tick || lastReduced != reduced || lastLowFlash != LowFlash || lastRecoil != Recoil)

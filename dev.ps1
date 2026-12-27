@@ -33,6 +33,8 @@ function Invoke-GodotCheck([string]$Program) {
 function Build-Game {
     Invoke-CheckedProgram dotnet build game/Outpost.csproj --nologo
     $import = !(Test-Path game/.godot/global_script_class_cache.cfg)
+    $jacket = Get-Item 'game/.godot/imported/LanternPass.png-*.ctex' -ErrorAction SilentlyContinue
+    if (!$jacket -or $jacket.LastWriteTimeUtc -lt (Get-Item game/LanternPass.png).LastWriteTimeUtc) { $import = $true }
     foreach ($font in Get-ChildItem game -Filter *.ttf) {
         $cache = Get-Item "game/.godot/imported/$($font.Name)-*.fontdata" -ErrorAction SilentlyContinue
         if (!$cache -or $cache.LastWriteTimeUtc -lt $font.LastWriteTimeUtc) { $import = $true }

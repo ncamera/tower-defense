@@ -76,7 +76,11 @@ public partial class Cinderwatch : Node3D
         if (what == NotificationApplicationFocusOut || what == NotificationApplicationFocusIn)
         {
             background = what == NotificationApplicationFocusOut;
-            if (background) studio.EndDrag();
+            if (background)
+            {
+                studio.EndDrag();
+                EndBoardPreview();
+            }
             ApplyMute();
         }
         if (what == NotificationApplicationFocusOut && prefs.FocusPause &&
@@ -464,6 +468,9 @@ public partial class Cinderwatch : Node3D
         hud.Pointer = pixel;
         if (paused)
         {
+            if (studio.ShowingBoard && !automated &&
+                !(previewByKey ? Input.IsKeyPressed(Key.P) : Input.IsMouseButtonPressed(MouseButton.Left)))
+                EndBoardPreview();
             if (page == Page.Display)
             {
                 int before = Mathf.CeilToInt(displayTime);

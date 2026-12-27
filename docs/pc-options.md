@@ -30,6 +30,14 @@ The [board pointer](../game/BoardPointer.cs) uses [unscaled mouse motion](https:
 
 Economy also disables impact lights. The particle slider scales each preset's budget. Setting it to zero suppresses trails while weapon contacts remain visible. For a slower GPU, try lowering 3D scale before reducing the window size. The interface keeps its logical dimensions. Raising scale above 100% or choosing 8× MSAA can add substantial rendering work. Compare the [same crowded night](siege-metrics.md) before drawing performance conclusions.
 
+## Lantern pass visual checks
+
+The illustrated jacket in `game/LanternPass.png` is an original generated background. Godot draws all words and controls separately. The board uses modeled geometry and procedural water. The warm road, rider's cape and gate lamps should stay visible against the cooler banks. The white paper selection and gold start control distinguish the chosen tool from the next action.
+
+- In Graphics or Rendering, hold **P** or press and hold the preview button. Compare brightness at 75% and 125%. Release over another setting and check that the active row and combat position remain unchanged. In Sound, adjust Combat and Alerts separately and listen for a matching example on slider release.
+- After export, use the [capture procedure](localization.md#rendered-acceptance) on a verified secondary display. Compare `menu`, `day`, `proof`, `aim`, `attack`, `danger`, `book`, `dim` and `bright`. Check for silhouettes touching controls. Inspect the aiming guide with the mouse over the tray and confirm no target label covers a status bar.
+- Use `--large` for enlarged labels alone, `--accessible` for high contrast too, `--quiet` for reduced effects, `--economy` for the lowest quality preset and `--speed 50` or `--speed 150` to check timing labels. These speed and quality switches apply only to disposable captures.
+
 ## Design references
 
 | Reference | Adapted here | Deferred |

@@ -53,3 +53,15 @@ The new Fine preset adds about 77 draw calls per frame in this sequence. All thr
 ## Display verification
 
 The rendered replay switches from a 1280 × 720 window to 960 × 540, exercises expiry, previews native 2560 × 1440 fullscreen on the test monitor, reverts and explicitly accepts a smaller window. It checks actual window dimensions and mode and leaves the player's settings untouched. The live confirmation lasts twelve seconds. The automated test advances its deadline to avoid waiting.
+
+## Lantern Pass
+
+Measured on December 27, 2026 in the Windows x64 release player on the same Ryzen 9 7900X and RTX 4070. Vulkan Forward+, 1920 × 1080 on the secondary display, VSync disabled. The automated third-night workload again reached 1,187 kills with a peak of 180 enemies. Each uncapped row shows the median of three rotating runs per quality level. Each run recorded 600 frames following 180 warmup frames. The later changes to menu focus, preview release and pause text do not occur in this workload.
+
+| Preset | Frame p50 / p95 / p99 ms | Viewport GPU p50 ms | CPU ms/frame | Video MiB | Mean draws |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Economy | 1.144 / 1.524 / 7.698 | 0.208 | 1.61 | 85.15 | 197 |
+| Balanced | 1.646 / 2.120 / 8.300 | 0.433 | 1.98 | 155.96 | 300 |
+| Fine | 1.651 / 2.442 / 8.024 | 0.815 | 1.95 | 268.85 | 313 |
+
+The illustrated menu, new geometry and shaders coincide with about 16 MiB more sampled video memory per preset than the prior weapon feedback build. The observed draw count fell by about 70 per frame. The runs are separate samples on one PC. Background activity and caches make small timing differences difficult to attribute. A single Balanced run at each cap measured p95 of 16.692 ms at 60 and 8.370 ms at 120. These measurements do not cover menu startup, aiming with a physical mouse or other GPUs.

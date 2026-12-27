@@ -23,69 +23,125 @@ public partial class SiegeHud
     private void Cut(float x, float y, float u, float v, Color color, float width = 2) =>
         DrawLine(new(x, y), new(u, v), color, width, true);
 
-    // A second, slightly offset impression and a torn edge keep the paper from reading as a flat bar.
-    private void Sheet(int top, int bottom, Color color)
+    private void Rail(int top, int bottom)
     {
-        DrawRect(new(0, top, 1280, bottom - top), color);
-        int y = top == 0 ? bottom : top;
-        int side = top == 0 ? 1 : -1;
-        for (int i = 1; i < 7; i++)
-            DrawLine(new(0, y + i * side), new(1280, y + i * side), new Color(Ink, (7 - i) * .045f));
-        Cut(0, y + side, 1280, y + side, Ink, 3);
-        for (int i = 0; i < 41; i++)
-        {
-            int x = 32 * i, dx = i * 31 % 19, dy = (2 + i * 7 % 4) * side;
-            DrawColoredPolygon([new(x, y), new(x + dx, y + dy), new(x + 32, y)], Ink);
-        }
+        bool header = top == 0;
+        float edge = header ? bottom : top;
+        int sign = header ? 1 : -1;
+        for (int i = 0; i < 5; i++)
+            DrawLine(new(0, edge + i * sign), new(1280, edge + i * sign), new Color(Ink, .13f * (5 - i)));
+        DrawRect(new(0, top, 1280, bottom - top), Ink);
+        Cut(0, edge, 1280, edge, Brass, 1.5f);
+        Cut(0, edge - sign * 4, 1280, edge - sign * 4, Teal, 1);
+        for (int i = 0; i <= 4; i++)
+            Diamond(320 * i, edge - sign * 2, 4, Brass);
     }
 
-    private void Block(Rect2 r, Color face, Color outline, bool lifted = true)
+    // Brass mounting corners with cropped edges. The matching bevel is drawn
+    // inside the interactive bounds so there is no false clickable fringe.
+    private static Vector2[] Bevel(Rect2 r, float d)
     {
         float x = r.Position.X, y = r.Position.Y, w = r.End.X, h = r.End.Y;
-        if (lifted)
-        {
-            DrawRect(new(x + 3, y + 5, r.Size.X, r.Size.Y), new Color(Ink, .23f));
-            DrawRect(new(x + 1, y + 3, r.Size.X, r.Size.Y), outline);
-        }
-        Vector2[] edge = [new(x, y + 1), new(w - 2, y), new(w, h - 1), new(x + 1, h), new(x, y + 1)];
-        DrawColoredPolygon([edge[0], edge[1], edge[2], edge[3]], face);
-        DrawPolyline(edge, outline, HighContrast ? 2.5f : 1.65f, true);
+        return [new(x + d, y), new(w - d, y), new(w, y + d), new(w, h - d),
+            new(w - d, h), new(x + d, h), new(x, h - d), new(x, y + d)];
     }
 
-    // Only interactive controls have raised rims. Focus has geometry independent of color.
-    private Color Surface(Rect2 box, int command, bool selected = false, bool primary = false)
+    private void Frame(Rect2 box, Color tint, float width, float notch)
     {
-        Color face = selected ? Blue : primary ? Gold : Pale;
-        Color rim = selected || primary || HighContrast ? Ink : Faded.Lerp(Paper, .22f);
-        face = face.Lerp(selected ? Ink : primary ? Pale : Light, focus[command] * .43f);
+        var edge = Bevel(box, notch);
+        DrawPolyline([..edge, edge[0]], tint, width, true);
+    }
+
+    private void Block(Rect2 box, Color face, Color rim, bool lifted = true)
+    {
+        const float notch = 6;
+        if (lifted)
+            DrawColoredPolygon(Bevel(new(box.Position + new Vector2(0, 3), box.Size), notch), new Color(Colors.Black, .58f));
+        DrawColoredPolygon(Bevel(box, notch), face);
+        Frame(box.Grow(-.6f), rim, HighContrast ? 2 : 1.2f, notch);
+        if (lifted)
+            Cut(box.Position.X + notch, box.Position.Y + 2, box.End.X - notch, box.Position.Y + 2,
+                new Color(Pale, .15f), 1);
+    }
+
+    private Color Surface(Rect2 box, int command, bool selected = false, bool primary = false, bool dim = false)
+    {
+        bool light = selected || primary;
+        Color face = selected ? Paper : primary ? Gold : dim ? Ink.Lerp(Teal, .42f) : Teal;
+        Color rim = light ? Gold : Edge;
+        face = face.Lerp(light ? Pale : Jade, focus[command] * (light ? .33f : .16f));
         Block(box, face, rim, !selected);
+        if (primary)
+            Frame(box.Grow(-4), new Color(Ink, .5f), 1, 4);
         if (selected)
         {
-            var p = box.Position + new Vector2(3, 4);
-            DrawColoredPolygon([p, p + new Vector2(14, 0), p + new Vector2(0, 14)], Gold);
+            var marker = box.Position + new Vector2(11, 0);
+            DrawColoredPolygon([marker, marker + new Vector2(10, 0), marker + new Vector2(5, 9)], Rust);
         }
         if (hover == command)
         {
-            DrawRect(box.Grow(-4), selected ? Pale : Ink, false, 2);
-            if (nav != 0) DrawRect(box.Grow(2), Ink, false, 2);
+            Frame(box.Grow(-3), light ? Ink : Gold, 2, 4);
+            if (nav != 0) Frame(box.Grow(2), Pale, 2, 6);
         }
         return face;
     }
 
     private void Bar(float x, float y, float width, float progress, Color color, int segments = 1)
     {
-        DrawRect(new(x - 1, y - 1, width + 2, 10), Ink);
-        DrawRect(new(x, y, width, 8), Light);
+        DrawRect(new(x, y, width, 8), HighContrast ? Teal : Edge);
         DrawRect(new(x, y, width * Mathf.Clamp(progress, 0, 1), 8), color);
         for (int i = 1; i < segments; i++)
-            Cut(x + width * i / segments, y, x + width * i / segments - 2, y + 8, Paper);
+            Cut(x + width * i / segments, y, x + width * i / segments - 2, y + 8, Ink);
     }
 
     private void Key(float x, float y, string key, int w = 23)
     {
         DrawRect(new(x, y, w, 22), Ink);
-        DrawRect(new(x + 1, y + 1, w - 2, 20), Paper, false);
+        DrawRect(new(x, y, w, 22), HighContrast ? Pale : Edge, false);
+        Cut(x + 2, y + 20, x + w - 2, y + 20, Edge, 1);
         Text(x + w / 2, y + 16, key, 13, Pale, true, bold, max: w - 6);
+    }
+
+    // A miniature mountain pass. The crescent and sun distinguish stages
+    // independently of the changing light on the board.
+    private void Horizon(bool day)
+    {
+        DrawSetTransform(new(42, 37));
+        DrawCircle(Vector2.Zero, 27, Ink, true, -1, true);
+        DrawCircle(Vector2.Zero, 27, Brass, false, 1.5f, true);
+        DrawCircle(new(-2, -4), 18, day ? Red : Paper, true, -1, true);
+        if (!day)
+        {
+            DrawCircle(new(5, -8), 16, Ink, true, -1, true);
+            Diamond(8, -14, 5, Gold);
+            Diamond(17, -6, 2, Paper);
+        }
+        for (int side = -1; side <= 1; side += 2)
+        {
+            Cut(10 * side, -2, 31 * side, -2, Gold, 1);
+            Cut(15 * side, -5, 25 * side, -5, Gold, 1);
+        }
+        DrawColoredPolygon([new(-24, 11), new(-12, 0), new(-7, 4), new(1, -7),
+            new(12, 5), new(17, 2), new(24, 11), new(16, 19), new(-16, 19)], Ink);
+        DrawPolyline([new(-20, 8), new(-12, 0), new(-7, 4), new(1, -7), new(12, 5),
+            new(17, 2), new(22, 8)], Paper, 1.5f, true);
+        DrawColoredPolygon([new(-8, 9), new(1, -7), new(-1, 5), new(4, 0), new(2, 8)], Jade);
+        for (int i = 0; i < 3; i++) Cut(-16 + i * 4, 12 + i * 4, 16 - i * 4, 12 + i * 4, Brass, 1);
+        DrawSetTransform(Vector2.Zero);
+    }
+
+    private void Lantern(float x, float y, Color glow)
+    {
+        DrawSetTransform(new(x, y));
+        Cut(0, -26, 0, 24, glow, 1.5f);
+        DrawCircle(Vector2.Zero, 17, new Color(glow, .12f), true, -1, true);
+        DrawColoredPolygon([new(-7, -12), new(7, -12), new(11, -7), new(11, 7),
+            new(7, 12), new(-7, 12), new(-11, 7), new(-11, -7)], glow);
+        Cut(-8, -14, 8, -14, Brass, 2);
+        Cut(-8, 14, 8, 14, Brass, 2);
+        for (int i = -2; i <= 2; i++) Cut(-10, 4 * i, 10, 4 * i, new Color(Ink, .48f), 1);
+        Diamond(0, 22, 5, glow);
+        DrawSetTransform(Vector2.Zero);
     }
 
     private void Diamond(float x, float y, float r, Color color) =>
