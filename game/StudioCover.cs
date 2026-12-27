@@ -10,7 +10,14 @@ internal partial class Studio
     private void Cover(float time)
     {
         DrawTextureRect(jacket,Canvas,false);
-        if (prefs.Contrast) DrawRect(new(0,0,470,720),new Color(Colors.Black,.88f));
+        if (prefs.Contrast)
+        {
+            // Keep the full backing behind the lettering, then fade into the print.
+            Color backing = new(Colors.Black,.88f), clear = new(Colors.Black,0);
+            DrawRect(new(0,0,454,720),backing);
+            DrawPolygon([new(454,0),new(594,0),new(594,720),new(454,720)],
+                [backing,clear,clear,backing]);
+        }
         if (!prefs.Contrast && !prefs.LowFlash)
         {
             Vector2 flame = new(876,455);
@@ -18,7 +25,7 @@ internal partial class Studio
             for (int i = 1; i <= 12; i++)
                 DrawCircle(flame,10+i*3.9f,new Color(Gold,.032f*pulse),true,-1,true);
         }
-        if (!prefs.Reduced)
+        if (!Quiet)
         {
             for (int i=0; i<32; i++)
             {
@@ -42,14 +49,39 @@ internal partial class Studio
             DrawSetTransform(Vector2.Zero);
         }
 
-        Text(79,67,T("menu.cover.tagline"),14,Gold,352,small);
-        Line(78,83,332,83,new Color(Gold,.64f));
-        Diamond(342,83,4,Gold);
-        Text(74,144,T("menu.cover.first"),70,Pale,359,display);
-        Text(69,232,T("menu.cover.second"),124,Pale,399,display);
-        Text(79,272,subtitle,19,LightJade,374);
-        Line(78,643,259,643,new Color(Jade,.48f));
-        Text(79,672,T("menu.cover.keys"),15,LightJade,379);
+        // Three nights, waxing toward the full moon on the jacket.
+        for (int i = 0; i < 3; i++)
+        {
+            float x = 88 + 30*i;
+            DrawCircle(new(x,65),9,Gold,true,-1,true);
+            if (i < 2) DrawCircle(new(x-5-5*i,63),8.8f,prefs.Contrast ? Colors.Black : Deep,true,-1,true);
+        }
+        Stroke(173,65,128);
+        Text(74,144,T("menu.cover.first"),70,Type,359,display);
+        Text(69,232,T("menu.cover.second"),124,Type,399,display);
+        if (subtitle.Length > 0) Text(79,272,subtitle,19,LightJade,374);
+        if (!pointer) Text(79,672,T("menu.cover.keys"),15,Smoke,379);
+    }
+
+    private void Stroke(float x, float y, float length)
+    {
+        float t = Quiet ? 1 : 1 - (1-Entry)*(1-Entry)*(1-Entry);
+        if (t < .02f) return;
+        float tip = x + length*t;
+        DrawColoredPolygon([new(x,y-2),new(tip,y-1),new(x,y+2)],Gold);
+        Line(x,y+4,x+.68f*length*t,y+2,new Color(Gold,.7f));
+    }
+
+    // Irregular cuts at the tips keep the body of the impression solid under text.
+    private void Brush(Rect2 box, Color fill)
+    {
+        float x = box.Position.X, u = box.End.X, y = box.Position.Y, v = box.End.Y;
+        DrawColoredPolygon([new(x,y+4),new(x+96,y+1),new(u-7,y),new(u-33,y+5),
+            new(u,y+4),new(u-6,y+14),new(u-4,v-14),new(u-23,v-10),new(u-2,v-9),
+            new(u-13,v-4),new(x+15,v),new(x+20,v-4),new(x,v-3),new(x+5,v-15),
+            new(x+2,y+12),new(x+16,y+9)],fill);
+        Line(x+9,y+1,x+57,y,fill,1.5f);
+        Line(u-78,v-1,u-4,v-2,fill,1.5f);
     }
 
     private void Diamond(float x,float y,float r,Color tint) =>
@@ -66,65 +98,99 @@ internal partial class Studio
         DrawLine(points[^1],points[0],rim,1.4f,true);
     }
 
-    private void Lantern(float x,float y,Color glow,Color bars)
+    private void FocusLantern(Row target)
     {
-        Line(x,y-21,x,y-12,glow,1.5f);
-        Line(x,y+12,x,y+21,glow,1.5f);
-        DrawCircle(new(x,y),11,glow,true,-1,true);
-        for (int j=-1;j<=1;j++) Line(x-11,y+j*5,x+11,y+j*5,bars,1);
-        for (int s=-1;s<=1;s+=2) Line(x-7,y+s*12,x+7,y+s*12,glow,3);
-        Diamond(x,y+21,2.6f,glow);
+        // Hang from the new target immediately, then settle around the pin.
+        float angle = Quiet || Hot != swingingRow ? 0 : (1-swing)*.39f*Mathf.Sin(swing*Mathf.Tau);
+        // The new-run action sits alongside a file. Keep its marker inside its own margin.
+        float gap = page == Page.Saves && target.Icon == Emblem.Restart ? 8 : 18;
+        DrawSetTransform(new(target.Box.Position.X-gap,target.Box.GetCenter().Y-16),angle);
+        Line(0,0,0,9,Sun,1.5f);
+        Line(0,23,0,31,Gold,1.5f);
+        DrawCircle(new(0,16),8,Sun,true,-1,true);
+        for (int j=-1;j<=1;j++) Line(-7,16+j*4,7,16+j*4,Red,1);
+        for (int s=-1;s<=1;s+=2) Line(-5,16+s*9,5,16+s*9,Gold,2);
+        Diamond(0,31,2.6f,Gold);
+        DrawSetTransform(Vector2.Zero);
     }
 
-    private void CoverAction(Row row,int index,bool hot)
+    private void Mark(Emblem icon, Vector2 center, Color accent)
     {
-        Rect2 r=row.Box;
-        float x=r.Position.X, y=r.GetCenter().Y;
-        if (index == 0)
+        DrawSetTransform(center);
+        switch(icon)
         {
-            Ticket(new(r.Position+new Vector2(0,4),r.Size),Red,Red);
-            Ticket(r,hot ? Sun : Gold,hot ? Pale : Gold);
-            Line(x+16,y-24,x+347,y-24,new Color(Ink,.48f));
-            Line(x+16,y+24,x+347,y+24,new Color(Ink,.48f));
-            DrawColoredPolygon([new(x+29,y-10),new(x+29,y+10),new(x+43,y)],Ink);
-            Text(x+64,y+9,row.Label,27,Ink,245,strong);
-            if (hot) Chev(r.End.X-29,y,1,Ink);
-            return;
-        }
-        if (hot)
-        {
-            Ticket(r,Blue,Gold);
-            Chev(r.End.X-29,y,1,Gold);
-        }
-        Color accent=hot ? Gold : Jade;
-        DrawSetTransform(new(x+34,y));
-        switch(index)
-        {
-            case 1:
+            case Emblem.Play:
+                DrawColoredPolygon([new(-6,-10),new(-6,10),new(9,0)],accent);
+                break;
+            case Emblem.Home:
+                DrawPolyline([new(-12,0),new(0,-10),new(12,0)],accent,2,true);
+                DrawPolyline([new(-8,-2),new(-8,9),new(8,9),new(8,-2)],accent,2,true);
+                Line(0,9,0,2,accent,4);
+                break;
+            case Emblem.Restart:
+                DrawArc(Vector2.Zero,10,-2.9f,1.3f,22,accent,2,true);
+                DrawPolyline([new(-5,-9),new(-10,-2),new(-15,-9)],accent,2,true);
+                break;
+            case Emblem.Game:
+                DrawPolyline([new(-10,-10),new(-10,0),new(-7,6),new(0,11),new(7,6),
+                    new(10,0),new(10,-10),new(0,-7),new(-10,-10)],accent,2,true);
+                Diamond(0,0,4,accent);
+                break;
+            case Emblem.Mouse:
+                DrawArc(new(0,-4),8,Mathf.Pi,Mathf.Tau,16,accent,2,true);
+                DrawArc(new(0,4),8,0,Mathf.Pi,16,accent,2,true);
+                for (int i=-8;i<=8;i+=16) Line(i,-4,i,4,accent,2);
+                Line(0,-7,0,-2,accent,3);
+                break;
+            case Emblem.Sound:
+                DrawColoredPolygon([new(-11,-4),new(-6,-4),new(1,-10),new(1,10),
+                    new(-6,4),new(-11,4)],accent);
+                for (int i=6;i<=11;i+=5) DrawArc(Vector2.Zero,i,-.85f,.85f,10,accent,2,true);
+                break;
+            case Emblem.Display:
+                DrawRect(new(-11,-9,22,15),accent,false,2);
+                Line(-6,10,6,10,accent,2);
+                Line(0,6,0,10,accent,2);
+                break;
+            case Emblem.Render:
+                DrawPolyline([new(-10,-6),new(0,-11),new(10,-6),new(10,5),new(0,11),
+                    new(-10,5),new(-10,-6),new(0,0),new(10,-6)],accent,2,true);
+                Line(0,0,0,11,accent,2);
+                break;
+            case Emblem.Impact:
+                DrawColoredPolygon([new(-12,-1),new(-4,-4),new(-6,-11),new(1,-5),new(8,-12),
+                    new(5,-2),new(13,0),new(5,3),new(6,10),new(0,5),new(-7,12),new(-4,3)],accent);
+                break;
+            case Emblem.Access:
+                DrawCircle(new(0,-9),3,accent,true,-1,true);
+                Line(-11,-5,11,-5,accent,2);
+                Line(0,-5,0,2,accent,3);
+                DrawPolyline([new(-7,11),new(0,1),new(7,11)],accent,2,true);
+                break;
+            case Emblem.Files:
                 DrawRect(new(-11,-8,18,14),accent,false,2);
                 Line(-7,10,11,10,accent,2);
                 Line(11,10,11,-4,accent,2);
                 Line(-7,-3,2,-3,accent,1.6f);
                 Line(-7,1,0,1,accent,1.6f);
                 break;
-            case 2:
+            case Emblem.Settings:
                 for (int j=-1;j<=1;j++)
                 {
                     Line(-11,j*8,11,j*8,accent,1.5f);
                     DrawCircle(new(j==0?5:-4,j*8),3.5f,accent,true,-1,true);
                 }
                 break;
-            case 3:
+            case Emblem.Help:
                 for (int s=-1;s<=1;s+=2)
                     DrawPolyline([new(0,10),new(11*s,7),new(11*s,-9),new(0,-6),new(0,10)],accent,1.7f,true);
                 break;
-            case 4:
+            case Emblem.Quit:
                 DrawPolyline([new(1,10),new(-9,10),new(-9,-10),new(1,-10)],accent,1.8f,true);
                 Line(-3,0,10,0,accent,1.8f);
                 Chev(7,0,1,accent);
                 break;
         }
         DrawSetTransform(Vector2.Zero);
-        Text(x+64,y+8,row.Label,22,hot ? Gold : Pale,257,hot?strong:body);
     }
 }

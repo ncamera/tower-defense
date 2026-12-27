@@ -24,10 +24,17 @@ public partial class Cinderwatch
         var field = new Vector2(665, 387);
         var action = new Vector2(1125, 665);
         float angle = PreviewAngle(Ground(field), hud.Hit(field) == 0);
-        if (hud.Hit(action) >= 0 || PreviewAngle(Ground(action), hud.Hit(action) == 0) != angle)
-            throw new InvalidOperationException("Pending aim stays on the field over the start control");
+        if (hud.Hit(action) != 13 || PreviewAngle(Ground(action), hud.Hit(action) == 0) != angle)
+            throw new InvalidOperationException("Pending aim stays on the field over the cancel control");
         Click(action, false);
-        if (aim != 1 || game.Phase != Stage.Day) throw new InvalidOperationException("Pending aim cannot launch");
+        if (aim >= 0 || game.Phase != Stage.Day || ActiveTool != Gear.Flame || !ActiveSweep)
+            throw new InvalidOperationException("Cancel replaces start and restores the tray");
+        SyncHud();
+        Click(action, false, doubleClick: true);
+        if (game.Phase != Stage.Day) throw new InvalidOperationException("Double-clicking Cancel started a night");
+        if (hud.Hit(action) != 5 || hud.Hit(new(317, 660)) != 2 || hud.Hit(new(1200, 40)) != 17)
+            throw new InvalidOperationException("Day controls match the illustrated tray");
+        Click(Site(1), false);
         Click(field, true);
         if (aim >= 0 || ActiveTool != Gear.Flame || !ActiveSweep)
             throw new InvalidOperationException("Right-click restores the tray");
@@ -63,7 +70,11 @@ public partial class Cinderwatch
         game.StartNight();
         SyncHud();
         if (hud.Hit(banner) >= 0) throw new InvalidOperationException("The proof banner suppresses the Seal preview");
-        Click(banner, false);
+        foreach (var point in new Vector2[] { banner, new(600, 44), new(100, 670), new(655, 663), action })
+        {
+            if (hud.Hit(point) >= 0) throw new InvalidOperationException("Night readouts mask the Seal");
+            Click(point, false);
+        }
         if (game.StrikeLeft != 0) throw new InvalidOperationException("The proof banner never spends a Seal");
         for (int i = 0; i < 6000 && game.Phase == Stage.Night; i++) game.Step(Vec.Zero);
         if (game.Phase != Stage.Day || game.Night != 3) throw new InvalidOperationException("Press test reached day three");

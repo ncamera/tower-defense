@@ -94,18 +94,17 @@ public partial class Cinderwatch
         if (next == Page.Cover)
         {
             bool resume = profile.Run != null;
-            string detail = resume ? T("menu.cover.resume",slot+1,profile.Run!.Night) :
-                T("menu.cover.subtitle");
+            string detail = resume ? T("menu.cover.resume",slot+1,profile.Run!.Night) : "";
             studio.Begin(next,prefs,"",detail,0);
-            studio.Add(new(76,304,364,61),T(resume ? "menu.action.continue" : "menu.action.play"),_ => LoadSlot(slot),RowStyle.Primary);
+            studio.Add(new(76,304,364,61),T(resume ? "menu.action.continue" : "menu.action.play"),_ => LoadSlot(slot),RowStyle.Primary,icon:Emblem.Play);
             studio.Add(new(76,383,364,52),T("menu.action.files"),_ => {
                 int row = slot;
                 for (int i=0;i<slot;i++) if (slots[i].Run != null) row++;
                 ShowPage(Page.Saves,row);
-            });
-            studio.Add(new(76,444,364,52),T("menu.action.settings"),_ => Child(Page.Options));
-            studio.Add(new(76,505,364,52),T("menu.action.help"),_ => Child(Page.Help));
-            studio.Add(new(76,566,364,52),T("menu.action.quit"),_ => QuitPrompt());
+            },icon:Emblem.Files);
+            studio.Add(new(76,444,364,52),T("menu.action.settings"),_ => Child(Page.Options),icon:Emblem.Settings);
+            studio.Add(new(76,505,364,52),T("menu.action.help"),_ => Child(Page.Help),icon:Emblem.Help);
+            studio.Add(new(76,566,364,52),T("menu.action.quit"),_ => QuitPrompt(),icon:Emblem.Quit);
         }
         else if (next == Page.Saves)
         {
@@ -124,7 +123,7 @@ public partial class Cinderwatch
                 if (p.Run != null)
                     studio.Add(new(899,228+115*i,239,57),T("menu.files.start"),_=> Ask(T("menu.files.start"),
                         T("menu.files.replace",index+1),
-                        ()=>LoadSlot(index,true)));
+                        ()=>LoadSlot(index,true)),icon:Emblem.Restart);
             }
             studio.Add(new(134,606,245,48),T("menu.action.back"),_=>Back(),RowStyle.Return);
         }
@@ -140,20 +139,20 @@ public partial class Cinderwatch
                 T("menu.pause.restore",game.Night) : T("menu.pause.confirmed");
             studio.Begin(next,prefs,T("menu.pause.title"),detail,0);
             int y=204;
-            void Item(string label,Action action,bool primary=false)
+            void Item(string label,Emblem icon,Action action,bool primary=false)
             {
-                studio.Add(new(380,y,520,54),T(label),_=>action(),primary ? RowStyle.Primary : RowStyle.Link);
+                studio.Add(new(380,y,520,54),T(label),_=>action(),primary ? RowStyle.Primary : RowStyle.Link,icon:icon);
                 y+=69;
             }
-            Item("menu.action.resume",()=>ShowPage(Page.Closed),true);
+            Item("menu.action.resume",Emblem.Play,()=>ShowPage(Page.Closed),true);
             if (game.Phase == Stage.Day && !Temporary)
-                Item("menu.action.save",()=> { Save(); ShowPage(Page.Pause,1,T(Temporary ? "menu.save.failed" : "menu.save.success")); });
+                Item("menu.action.save",Emblem.Files,()=> { Save(); ShowPage(Page.Pause,1,T(Temporary ? "menu.save.failed" : "menu.save.success")); });
             if (game.Phase == Stage.Night && profile.Run != null)
-                Item("menu.action.restart",()=>Ask(T("menu.action.restart"),T("menu.pause.restart"),()=>LoadSlot(slot)));
-            Item("menu.action.settings",()=>Child(Page.Options));
-            Item("menu.action.help",()=>Child(Page.Help));
-            Item("menu.action.home",()=>Leave(false));
-            Item("menu.action.quit",QuitPrompt);
+                Item("menu.action.restart",Emblem.Restart,()=>Ask(T("menu.action.restart"),T("menu.pause.restart"),()=>LoadSlot(slot)));
+            Item("menu.action.settings",Emblem.Settings,()=>Child(Page.Options));
+            Item("menu.action.help",Emblem.Help,()=>Child(Page.Help));
+            Item("menu.action.home",Emblem.Home,()=>Leave(false));
+            Item("menu.action.quit",Emblem.Quit,QuitPrompt);
         }
         else if (next == Page.Options) SettingsRows();
         else

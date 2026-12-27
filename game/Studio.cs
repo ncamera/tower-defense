@@ -4,21 +4,28 @@ using System.Collections.Generic;
 using static Words;
 
 internal enum Page { Closed, Cover, Saves, Pause, Options, Help, Confirm, Display }
+internal enum Emblem { None, Play, Files, Settings, Help, Quit, Home, Restart, Game, Mouse, Sound, Display, Render, Impact, Access }
 internal enum RowStyle { Link, Primary, Slot, Tab, Option, Return, Danger }
 
 internal partial class Studio : Control
 {
     private sealed record Row(Rect2 Box, string Label, string Value, RowStyle Style, Action<int>? Act, int Bar,
-        Action<float>? Slide, string Constraint, bool? Switch);
+        Action<float>? Slide, string Constraint, bool? Switch, Emblem Icon);
     private readonly List<Row> rows = new();
     private Page page;
     private int focused, hovered = -1, section;
     private bool pointer;
     private int dragging = -1;
     private float clock;
+    private float swing = 1;
+    private int swingingRow = -1;
+    private int Hot => pointer ? hovered : focused;
+    private bool Quiet => prefs.Reduced || prefs.LowFlash;
+    internal float Entry { get; private set; } = 1;
+    internal bool Settled => Entry == 1 && swing == 1;
     private Preferences prefs = null!;
     private string title = "", subtitle = "", status = "";
-    private FontVariation display = null!, body = null!, strong = null!, small = null!;
+    private FontVariation display = null!, body = null!, strong = null!;
     private static readonly Color Ink = new("0b2226"), Deep = new("06181b"), Pale = new("f9ecd1"),
         Blue = new("265253"), Red = new("993629"), Gold = new("f2bc62"), Sun = new("ffd58a"),
         Jade = new("89bcae"), Vermilion = new("da5536");
@@ -46,7 +53,6 @@ internal partial class Studio : Control
         display = PrintFonts.Display();
         body = PrintFonts.Body();
         strong = PrintFonts.Body(700);
-        small = new FontVariation { BaseFont = strong, SpacingGlyph = 2 };
     }
 
     public int Focus => focused;
@@ -63,8 +69,14 @@ internal partial class Studio : Control
     public void Begin(Page next, Preferences settings, string heading, string info, int tab)
     {
         CanPreview = ShowingBoard = overPreview = false;
-        page = next;
         prefs = settings;
+        if (page != next || section != tab || !Visible)
+        {
+            Entry = Quiet ? 1 : 0;
+            swingingRow = -1;
+        }
+        if (Quiet) Entry = swing = 1;
+        page = next;
         title = heading;
         subtitle = info;
         section = tab;
@@ -75,8 +87,9 @@ internal partial class Studio : Control
     }
 
     public void Add(Rect2 box, string label, Action<int>? onPress, RowStyle style = RowStyle.Link,
-        string value = "", int bar = -1, Action<float>? slide = null, string constraint = "", bool? toggle = null)
-        => rows.Add(new(box, label, value, style, onPress, bar, slide, constraint, toggle));
+        string value = "", int bar = -1, Action<float>? slide = null, string constraint = "", bool? toggle = null,
+        Emblem icon = Emblem.None)
+        => rows.Add(new(box, label, value, style, onPress, bar, slide, constraint, toggle, icon));
 
     public void End(int index, string note)
     {
@@ -88,9 +101,17 @@ internal partial class Studio : Control
 
     public void Update(float dt, bool activeMotion)
     {
-        if (activeMotion && page == Page.Cover)
+        bool animate = activeMotion && !Quiet;
+        if (swingingRow != Hot)
         {
-            clock += dt;
+            swingingRow = Hot;
+            swing = animate && Hot >= 0 ? 0 : 1;
+        }
+        if (!Settled || animate && page == Page.Cover)
+        {
+            Entry = animate ? Mathf.MoveToward(Entry,1,dt/.27f) : 1;
+            swing = animate ? Mathf.MoveToward(swing,1,dt/.36f) : 1;
+            if (animate && page == Page.Cover) clock += dt;
             QueueRedraw();
         }
         MouseDefaultCursorShape = CursorShape.Arrow;
@@ -226,7 +247,6 @@ internal partial class Studio : Control
                 DrawRect(box,Blue);
                 DrawRect(new(x,box.Position.Y,3,box.Size.Y),Gold);
             }
-            Line(x,box.End.Y+3,right,box.End.Y+3,Edge);
             if (!active)
             {
                 Text(x+16,y-2,r.Label,17,Smoke,w-308);
@@ -252,28 +272,31 @@ internal partial class Studio : Control
             }
             float left = right - (r.Bar >= 0 ? 106 : 248);
             Text(left,y+7,r.Value,18,hot ? Sun : LightJade,right-44-left,strong,HorizontalAlignment.Center);
-            Chev(right-272,y,-1,Gold);
-            Chev(right-18,y,1,Gold);
+            if (hot || prefs.Contrast)
+            {
+                Chev(right-272,y,-1,Gold);
+                Chev(right-18,y,1,Gold);
+            }
             return;
         }
 
         bool main = r.Style == RowStyle.Primary, slot = r.Style == RowStyle.Slot;
-        bool danger = r.Style == RowStyle.Danger;
-        bool back = r.Style == RowStyle.Return;
-        Color text = main ? Ink : hot ? Sun : Type;
-        if (main || danger || tab || slot || hot || back)
-        {
-            Color bg = main ? hot ? Sun : Gold : danger ? Red : tab || hot ? Blue : Deep;
-            Ticket(box,bg,hot ? main ? Pale : Gold : main ? Gold : tab ? Jade : Edge);
-            if (danger) text = Pale;
-            if (hot) Diamond(x-10,y,main ? 6 : 4,Gold);
-        }
-        else if (page == Page.Pause) Line(x,box.End.Y+6,right,box.End.Y+6,Edge);
-        if (tab) DrawRect(new(x+4,y-15,3,30),Gold);
-        Text(x+(back?46:19),y+(slot ? -5 : 7),r.Label,main || slot ? 24 : 21,text,w-65,
+        bool danger = r.Style == RowStyle.Danger, back = r.Style == RowStyle.Return;
+        Color text = main ? Ink : danger ? Pale : hot || tab ? Sun : Type;
+        if (main) Brush(box, hot ? Sun : Gold);
+        else if (slot || danger || back && page is (Page.Confirm or Page.Display))
+            Ticket(box,danger ? Red : hot ? Blue : Deep,hot ? Gold : Edge);
+        else if (hot || tab)
+            Brush(box,hot ? Blue : Deep);
+
+        if (tab) DrawRect(new(x+4,y-12,3,24),Gold);
+        if (back) Chev(x+22,y,-1,hot ? Sun : LightJade);
+        if (r.Icon != Emblem.None)
+            Mark(r.Icon,new(x+32,y),main ? Ink : hot || tab ? Sun : prefs.Contrast ? Type : Jade);
+        int inset = back ? 46 : r.Icon != Emblem.None ? 59 : 19;
+        Text(x+inset,y+(slot ? -5 : 8),r.Label,main || slot ? 24 : 21,text,w-inset-20,
             main || hot || slot || tab ? strong : body);
         if (slot) Text(x+19,y+23,r.Value,16,LightJade,w-53);
-        Chev(back ? x+22 : right-24,y,back ? -1 : 1,main || hot || danger ? text : Jade);
     }
 
     private void Chev(float x,float y,int d,Color c)
@@ -295,9 +318,7 @@ internal partial class Studio : Control
 
         if (page == Page.Cover)
         {
-            Cover(prefs.Reduced ? 0 : clock);
-            for (int i=0; i<rows.Count; i++)
-                CoverAction(rows[i],i,i == (pointer ? hovered : focused));
+            Cover(Quiet ? 0 : clock);
         }
         else
         {
@@ -311,13 +332,8 @@ internal partial class Studio : Control
             var panel = new Rect2(x,top,w,height);
             DrawRect(new(x+4,top+10,w,height),new Color(Colors.Black,.34f));
             Ticket(panel,Sheet,Edge);
-            Line(x+12,top+1,x+w-12,top+1,Gold,2);
-            DrawRect(new(x+2,top+6,w-4,85),new Color(Deep,.52f));
-            Line(x+34,top+92,x+w-34,top+92,Edge);
-            Diamond(x+34,top+92,3,Gold);
-            Diamond(x+w-34,top+92,3,Gold);
-            Lantern(x+52,top+49,Gold,Ink);
-            Text(x+82,top+65,title,46,Type,w-115,display);
+            Text(x+40,top+66,title,46,Type,wide ? w-380 : w-80,display);
+            Stroke(x+40,top+88,180);
             if (page == Page.Options && PreviewPen)
             {
                 DrawRect(new(912,top+6,100,84),Pale);
@@ -338,14 +354,14 @@ internal partial class Studio : Control
             if (page is Page.Confirm or Page.Display)
                 DrawMultilineString(body,new(x+40,top+142),subtitle,HorizontalAlignment.Left,w-80,
                     prefs.Large ? 22 : 19,4,Type);
-            else Text(x+39,top+126,subtitle,17,LightJade,w-76);
+            else if (subtitle.Length > 0) Text(x+39,top+126,subtitle,17,LightJade,w-76);
             if (page == Page.Help) Guide();
-            if (page == Page.Options) Line(413,201,413,590,Edge);
-            if (page is Page.Saves or Page.Options or Page.Help)
-                Text(452,641,T("menu.nav.keys"),15,Smoke,690);
-            for (int i = 0; i < rows.Count; i++)
-                DrawRow(rows[i],i == (pointer ? hovered : focused),rows[i].Style == RowStyle.Tab && i == section);
+            if (!pointer && page is (Page.Saves or Page.Options or Page.Help))
+                Text(452,641,T("menu.nav.keys"),15,Smoke,690,body,HorizontalAlignment.Right);
         }
+        for (int i = 0; i < rows.Count; i++)
+            DrawRow(rows[i],i == Hot,rows[i].Style == RowStyle.Tab && i == section);
+        if ((uint)Hot < rows.Count) FocusLantern(rows[Hot]);
         if (status.Length > 0)
         {
             DrawRect(new(0,675,1280,45),Deep);

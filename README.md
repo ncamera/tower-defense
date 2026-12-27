@@ -8,10 +8,12 @@ Choose **Play** or **Continue** on the cover. **Save files** opens three indepen
 
 ## First print
 
-1. Choose a card or press **1–4**. Click an empty site. For weapons, aim down the road and click again. **Tab** toggles between fixed and sweeping fire. Click an existing weapon to re-aim for free. Right-click cancels aiming or sells a building for a full refund during the day.
+1. Choose a tool or press **1–4**. Click an empty site. For weapons, aim down the road and click again. **Tab** toggles between fixed and sweeping fire. Click an existing weapon to re-aim for free. The gold night action turns into **Cancel** while aiming. Right-click cancels aiming or sells a building for a full refund during the day.
 2. Start with **180 gold**. Each dawn adds 110 and 45 per Press. Unspent gold carries over. Sell your Presses before the final night. Day three closes new Press construction. On days two and three, choose a free proof for that night. Select it again to clear it. Staccato shortens reloads, Red Letter increases damage against heavies and Night Shift accelerates the Seal.
 3. Press **Space** to start a night. Move your rider with **WASD** or the **arrow keys** for automatic covering fire. Left-click to stamp the **Seal**. At 100% speed its base recharge is seven seconds. Each of the first two heavies you catch saves half a second, or one second with Royalty. Automatic kills and repeat stamps earn no bonus.
 4. Protect your 45 integrity. An imp reaching the gate costs one, a heavy costs three. The danger indicator adds up the damage enemies in the final stretch could still deal. **Esc** opens the menu when you are free of placement and workshop controls. **M** toggles mute and **V** reduces motion.
+
+The owl counts incoming enemies by day and those still to defeat by night. With hints enabled, hover over it during combat to check kills and projected Ink. The Seal closes its eye between stamps. A ring and timer show the remaining cooldown. The gate warning disappears when the approach clears.
 
 | Key | Tool | Gold | Use it for |
 | --- | --- | ---: | --- |

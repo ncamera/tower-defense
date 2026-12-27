@@ -295,9 +295,11 @@ public partial class Cinderwatch : Node3D
                 game.Build(i, previous.Buildings[i], previous.Aim[i], previous.Sweep[i]);
     }
 
-    private void Click(Vector2 pixel, bool right)
+    private void Click(Vector2 pixel, bool right, bool doubleClick = false)
     {
         int id = hud.Hit(pixel);
+        // A second press on Cancel can arrive after the night button has returned.
+        if (id == 5 && doubleClick) return;
         if (right && aim >= 0) { Cancel(); return; }
         if (id != 0) { if (!right) Command(id); return; }
         if (Finished || paused || hud.Book) return;
@@ -358,7 +360,7 @@ public partial class Cinderwatch : Node3D
         if (paused) { MenuInput(e); return; }
         if (e is InputEventMouseButton { Pressed: true } button &&
             button.ButtonIndex is MouseButton.Left or MouseButton.Right)
-            Click(pointer.Resolve(button.Position), button.ButtonIndex == MouseButton.Right);
+            Click(pointer.Resolve(button.Position), button.ButtonIndex == MouseButton.Right, button.DoubleClick);
         if (e is not InputEventKey { Pressed: true, Echo: false } key) return;
         if ((hud.Book || Finished) && hud.Navigate(key.Keycode,out int action))
         {
@@ -502,7 +504,7 @@ public partial class Cinderwatch : Node3D
         fx.Display(game, aim, over, ActiveTool, angle, ActiveSweep, cursor, (button == 0 || preview) && game.Phase == Stage.Night,
             prefs.Reduced, paused ? 0 : dt);
         noticeLeft -= dt;
-        hud.Display(game, ActiveTool, over, aim, ActiveSweep, paused, prefs.Muted, prefs.Reduced,
+        hud.Display(game, ActiveTool, over, aim, ActiveSweep, paused, prefs.Muted, prefs.Reduced || prefs.LowFlash,
             profile.Embers, profile.Plates, noticeLeft > 0 ? notice : "", dt);
     }
 }

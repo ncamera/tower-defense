@@ -23,20 +23,6 @@ public partial class SiegeHud
     private void Cut(float x, float y, float u, float v, Color color, float width = 2) =>
         DrawLine(new(x, y), new(u, v), color, width, true);
 
-    private void Rail(int top, int bottom)
-    {
-        bool header = top == 0;
-        float edge = header ? bottom : top;
-        int sign = header ? 1 : -1;
-        for (int i = 0; i < 5; i++)
-            DrawLine(new(0, edge + i * sign), new(1280, edge + i * sign), new Color(Ink, .13f * (5 - i)));
-        DrawRect(new(0, top, 1280, bottom - top), Ink);
-        Cut(0, edge, 1280, edge, Brass, 1.5f);
-        Cut(0, edge - sign * 4, 1280, edge - sign * 4, Teal, 1);
-        for (int i = 0; i <= 4; i++)
-            Diamond(320 * i, edge - sign * 2, 4, Brass);
-    }
-
     // Brass mounting corners with cropped edges. The matching bevel is drawn
     // inside the interactive bounds so there is no false clickable fringe.
     private static Vector2[] Bevel(Rect2 r, float d)
@@ -106,13 +92,14 @@ public partial class SiegeHud
     // independently of the changing light on the board.
     private void Horizon(bool day)
     {
-        DrawSetTransform(new(42, 37));
+        float rise = reduced ? 0 : Mathf.Pow(1 - Mathf.Min(phaseAge / .32f, 1), 3);
+        DrawSetTransform(new(49, 39), -.35f * rise);
         DrawCircle(Vector2.Zero, 27, Ink, true, -1, true);
         DrawCircle(Vector2.Zero, 27, Brass, false, 1.5f, true);
-        DrawCircle(new(-2, -4), 18, day ? Red : Paper, true, -1, true);
+        DrawCircle(new(-2, -4 + rise * 11), 18, day ? Red : Paper, true, -1, true);
         if (!day)
         {
-            DrawCircle(new(5, -8), 16, Ink, true, -1, true);
+            DrawCircle(new(5, -8 + rise * 11), 16, Ink, true, -1, true);
             Diamond(8, -14, 5, Gold);
             Diamond(17, -6, 2, Paper);
         }
@@ -171,10 +158,10 @@ public partial class SiegeHud
         DrawSetTransform(Vector2.Zero);
     }
 
-    private void Emblem(int i, float x, float y, Color color, Color spot, Color paper, float scale)
+    private void Emblem(int i, float x, float y, Color color, Color spot, Color paper, float scale, float kick = 0)
     {
         if (i == 4) { Eye(x, y, color, spot, scale * .82f); return; }
-        DrawSetTransform(new(x, y), -.1f, new(scale, scale));
+        DrawSetTransform(new(x, y), -.1f + (i == 0 ? kick * .22f : 0), new(scale, scale));
         switch (i)
         {
             case 0:
@@ -189,6 +176,7 @@ public partial class SiegeHud
             case 1:
                 for (int sign = -1; sign <= 1; sign += 2)
                 {
+                    DrawSetTransform(new(x, y), -.1f + sign * kick * .44f, new(scale, scale));
                     DrawCircle(new(-10 * sign, 12), 6, color, false, 4, true);
                     DrawColoredPolygon([new(-9 * sign, 8), new(17 * sign, -22),
                         new(11 * sign, -6), new(-5 * sign, 9)], color);
@@ -201,7 +189,7 @@ public partial class SiegeHud
                     int a = j * 12, b = j == 0 ? -11 : -3;
                     DrawRect(new(a - 5, b + 6, 10, 10 - b), color);
                     Cut(a - 2, b + 6, a - 2, b + 12, spot, 3);
-                    DrawColoredPolygon([new(a - 5, b), new(a + 2, b - 12), new(a + 5, b),
+                    DrawColoredPolygon([new(a - 5, b), new(a + 2 + kick * j * 3, b - 12 - kick * 4), new(a + 5, b),
                         new(a + 1, b + 4), new(a - 3, b + 3)], spot);
                 }
                 Cut(-20, 16, 19, 16, color, 4);
@@ -209,7 +197,7 @@ public partial class SiegeHud
             case 3:
                 for (int j = 0; j < 8; j++)
                 {
-                    Vector2 axis = Vector2.FromAngle(j * Mathf.Tau / 8);
+                    Vector2 axis = Vector2.FromAngle((j + kick) * Mathf.Tau / 8);
                     Vector2 side = axis.Orthogonal();
                     DrawColoredPolygon([axis * 2, axis * 20 - side * 4, axis * 18 + side * 8, axis * 8 + side * 5],
                         j % 2 == 0 ? color : spot);

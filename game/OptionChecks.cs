@@ -46,10 +46,24 @@ public partial class Cinderwatch
         MenuInput(new InputEventKey { Keycode = Key.P });
         int before = renderChanges;
         Options(SoundTab);
+        studio.Update(.08f,true);
+        float entry = studio.Entry;
+        if (entry is <= 0 or >= 1 || !studio.ActiveAt(new(915,276)))
+            throw new InvalidOperationException("Slider unavailable during the opening stroke.");
         studio.Press(new(915,276));
+        if (studio.Entry != entry)
+            throw new InvalidOperationException("Volume adjustment restarted the opening stroke.");
         if (prefs.Master != 0 || !studio.Dragging)
             throw new InvalidOperationException("Master slider missed its left endpoint.");
         FinishSlider();
+        studio.Update(1,true);
+        if (!studio.Settled) throw new InvalidOperationException("Opening stroke did not settle.");
+        studio.Hover(new(1131,332));
+        studio.Update(.08f,true);
+        if (studio.Settled || studio.Entry != 1)
+            throw new InvalidOperationException("Moving focus should swing only the lantern.");
+        studio.Update(1,true);
+        if (!studio.Settled) throw new InvalidOperationException("Focus lantern did not settle.");
         studio.Press(new(1131,276));
         if (prefs.Master != 5 || renderChanges != before)
             throw new InvalidOperationException("Volume change affected rendering.");
@@ -68,6 +82,8 @@ public partial class Cinderwatch
         prefs.Recoil = 65;
         ApplyPreferences();
         Options(ImpactTab);
+        studio.Update(.01f,false);
+        if (!studio.Settled) throw new InvalidOperationException("Reduced motion still animates focus.");
         if (studio.Press(new(1131,276)) || prefs.Recoil != 65 || world.Recoil != 0)
             throw new InvalidOperationException("Disabled recoil edited the stored value.");
         prefs.Reduced = false;

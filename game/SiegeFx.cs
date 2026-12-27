@@ -180,12 +180,6 @@ internal partial class SiegeFx : Control
             float a = (pop.End - now) / .68f;
             float t = 1 - a;
             var origin = ProjectAnchor(pop.Start, .5f) + Vector2.Right * pop.Offset;
-            if (Trails && !reduced && !LowFlash && ParticleLimit > 0)
-            {
-                var comet = origin.Lerp(new Vector2(666,57), t*t) + Vector2.Up * (112 * t * a);
-                DrawCircle(comet, 4, Fire);
-                DrawCircle(comet, 2.2f, Ivory);
-            }
             if (!ShowCounts || pop.Count < 4) continue;
             var at = origin + Vector2.Up * (reduced || LowFlash ? 10 : 12 + t * 46);
             Label(at, Words.T("hud.effect.kills", pop.Count), pop.Count > 6 ? Gold : Ivory, a);

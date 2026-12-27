@@ -177,7 +177,12 @@ public partial class Cinderwatch
             studio.Add(new(132,197+i*56,250,47),T(Sections[i]),_=>{
                 tab = item;
                 ShowPage(Page.Options,Sections.Length);
-            },RowStyle.Tab);
+            },RowStyle.Tab,icon:item switch
+            {
+                GameTab => Emblem.Game, MouseTab => Emblem.Mouse, SoundTab => Emblem.Sound,
+                DisplayTab => Emblem.Display, RenderTab => Emblem.Render, ImpactTab => Emblem.Impact,
+                AccessTab => Emblem.Access, _ => Emblem.None
+            });
         }
         int y = 197;
         void Changed()
@@ -244,7 +249,7 @@ public partial class Cinderwatch
                     prefs.Precision = 40;
                     prefs.CursorSize = 100;
                     Changed();
-                },RowStyle.Return);
+                },icon:Emblem.Restart);
                 break;
             case SoundTab:
                 Toggle("menu.sound.mute",prefs.Muted,()=>prefs.Muted=!prefs.Muted);
