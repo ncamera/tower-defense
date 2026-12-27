@@ -17,11 +17,73 @@ public partial class SiegeHud
         DrawSetTransform(Vector2.Zero);
     }
 
-    // Flat ink washes are readouts. Raised, outlined blocks are controls.
+    // A low curved silhouette for information. Only buttons have raised rims.
     private void Slab(Rect2 box)
     {
-        DrawColoredPolygon(Bevel(new(box.Position + new Vector2(0, 3), box.Size), 11), new Color(Colors.Black, .32f));
-        DrawColoredPolygon(Bevel(box, 10), HighContrast ? Ink : new Color(Ink, .95f));
+        float x = box.Position.X, r = box.End.X, y = box.Position.Y, b = box.End.Y, m = box.GetCenter().Y;
+        Vector2[] shape = [new(x, m), new(x + 9, m - 7), new(x + 14, y + 3), new(x + 28, y),
+            new(r - 28, y), new(r - 14, y + 3), new(r - 9, m - 7), new(r, m),
+            new(r - 9, m + 7), new(r - 14, b - 3), new(r - 28, b),
+            new(x + 28, b), new(x + 14, b - 3), new(x + 9, m + 7)];
+        DrawColoredPolygon(shape, HighContrast ? Ink : new Color(Ink, .96f));
+        DrawPolyline([..shape, shape[0]], Brass, 1.1f, true);
+        Diamond(x + 9, m, 4, Gold);
+        Diamond(r - 9, m, 4, Gold);
+    }
+
+    private void Enamel(Rect2 box, int command, bool selected = false, bool dim = false)
+    {
+        float x = box.Position.X, r = box.End.X, y = box.Position.Y, b = box.End.Y;
+        Color face = selected ? Paper : dim ? Ink : Teal;
+        face = face.Lerp(selected ? Pale : Jade, focus[command] * (selected ? .65f : .17f));
+        DrawColoredPolygon(Bevel(new(box.Position + Vector2.Down * 3, box.Size), 12), Ink);
+        DrawColoredPolygon(Bevel(box, 12), face);
+        DrawColoredPolygon([new(x + 2, y + 13), new(x + 13, y + 2), new(r - 13, y + 2),
+            new(r - 2, y + 13), new(r - 2, y + 18), new(x + 3, y + 30)], new Color(Pale, selected ? .26f : .05f));
+        Frame(box.Grow(-1), selected || hover == command ? Gold : dim ? Edge : Brass, selected ? 3 : 1.5f, 11);
+        Cut(x + 14, y + 3, r - 14, y + 3, new Color(Pale, .44f), 1);
+        Cut(x + 14, b - 3, r - 14, b - 3, new Color(Ink, .48f), 2);
+        if (selected)
+        {
+            float mid = box.GetCenter().X;
+            DrawColoredPolygon([new(mid - 11, y), new(mid, y + 9), new(mid + 11, y)], Rust);
+            Diamond(mid, y + 2, 4, Gold);
+        }
+        if (hover == command) Frame(box.Grow(-4), selected ? Ink : Pale, 2, 8);
+    }
+
+    // A tapering stem with leaves and a drooping bell flower on either side of a tray.
+    private void Sprig(float x, float y, int side)
+    {
+        DrawSetTransform(new(x, y), 0, new(side, 1));
+        Vector2[] stem = [new(0, 9), new(20, -6), new(37, -11), new(56, -10), new(70, -2), new(75, 6)];
+        DrawPolyline(stem, Ink, 6, true);
+        DrawPolyline(stem, Brass, 2, true);
+        DrawColoredPolygon([new(7, 3), new(29, 0), new(48, 7), new(29, 8)], Jade);
+        DrawColoredPolygon([new(20, -6), new(27, -21), new(45, -28), new(34, -14)], Paper);
+        DrawColoredPolygon([new(43, -11), new(53, -19), new(70, -17), new(58, -12)], Gold);
+        DrawColoredPolygon([new(72, 3), new(79, 5), new(83, 16), new(89, 21), new(81, 22),
+            new(75, 26), new(67, 21), new(62, 21), new(68, 13)], Rust);
+        DrawColoredPolygon([new(75, 5), new(79, 16), new(84, 20), new(76, 18), new(67, 20)], Warning);
+        Diamond(75, 23, 5, Gold);
+        Diamond(56, 11, 4, Paper);
+        DrawSetTransform(Vector2.Zero);
+    }
+
+    // Only upgraded tools carry a crest. Keep all four slots above the artwork.
+    private void PlateCrest(int branch, float x, float y)
+    {
+        if (!Owned(branch * 4)) return;
+        Rect2 crest = new(x - 28, y - 7, 56, 15);
+        DrawColoredPolygon(Bevel(crest, 6), Ink);
+        Frame(crest, Gold, 1, 6);
+        for (int i = 0; i < 4; i++)
+        {
+            float cx = x + (i - 1.5f) * 12;
+            bool owned = Owned(branch * 4 + i);
+            Diamond(cx, y, 5.5f, owned ? Gold : Faded);
+            if (!owned) Diamond(cx, y, 3.5f, Ink);
+        }
     }
 
     private void Gate(float x, float y, Color tint)
@@ -97,7 +159,7 @@ public partial class SiegeHud
     {
         if (strikeReady)
         {
-            Eye(x, y, Pale, Gold, 1 + Pop(readyPulse, 5) * .035f);
+            Relic(3, x, y, 57 + Pop(readyPulse, 5));
             return;
         }
         var center = new Vector2(x, y);

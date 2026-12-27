@@ -26,14 +26,14 @@ internal partial class Studio : Control
     private Preferences prefs = null!;
     private string title = "", subtitle = "", status = "";
     private FontVariation display = null!, body = null!, strong = null!;
-    private static readonly Color Ink = new("0b2226"), Deep = new("06181b"), Pale = new("f9ecd1"),
-        Blue = new("265253"), Red = new("993629"), Gold = new("f2bc62"), Sun = new("ffd58a"),
-        Jade = new("89bcae"), Vermilion = new("da5536");
+    private static readonly Color Ink = new("121932"), Deep = new("090e20"), Pale = new("f9ecd1"),
+        Blue = new("294062"), Red = new("993629"), Gold = new("f2bc62"), Sun = new("ffd58a"),
+        Jade = new("8cd1c7"), Vermilion = new("da5536");
     private Color Sheet => prefs.Contrast ? Colors.Black : new Color(Ink,.975f);
     private Color Type => prefs.Contrast ? Colors.White : Pale;
     private Color LightJade => prefs.Contrast ? Colors.White : new("b9dbcb");
     private Color Smoke => prefs.Contrast ? Colors.White : new("9bb9b2");
-    private Color Edge => prefs.Contrast ? Jade : new("416264");
+    private Color Edge => prefs.Contrast ? Jade : new("766a57");
 
     internal bool JacketBackground { get; set; }
     internal bool CanPreview { get; set; }
@@ -49,7 +49,7 @@ internal partial class Studio : Control
     public override void _Ready()
     {
         MouseFilter = MouseFilterEnum.Ignore;
-        jacket = GD.Load<Texture2D>("res://LanternPass.png");
+        jacket = GD.Load<Texture2D>("res://OrchardFlight.png");
         display = PrintFonts.Display();
         body = PrintFonts.Body();
         strong = PrintFonts.Body(700);
@@ -332,6 +332,12 @@ internal partial class Studio : Control
             var panel = new Rect2(x,top,w,height);
             DrawRect(new(x+4,top+10,w,height),new Color(Colors.Black,.34f));
             Ticket(panel,Sheet,Edge);
+            for (int i = -1; i <= 1; i += 2)
+            {
+                float at = i < 0 ? panel.Position.X : panel.End.X;
+                Corner(at, panel.Position.Y, -i, 1);
+                Corner(at, panel.End.Y, -i, -1);
+            }
             Text(x+40,top+66,title,46,Type,wide ? w-380 : w-80,display);
             Stroke(x+40,top+88,180);
             if (page == Page.Options && PreviewPen)

@@ -169,7 +169,7 @@ public partial class Cinderwatch : Node3D
         if (d.LengthSquared() < .2f)
         {
             if (Editing) return game.Aim[aim];
-            d = -Siege.Pads[aim];
+            return SiegeFx.OpeningAngle(aim);
         }
         return MathF.Atan2(d.Y, d.X);
     }
@@ -251,6 +251,14 @@ public partial class Cinderwatch : Node3D
             sound.Play(Cue.Upgrade, 1 + index % 4 * .09f);
             RefreshEdition();
             Save();
+        }
+        else if (id == 18 && game.Phase == Stage.Day && aim < 0)
+        {
+            if (world.Chime <= .45f)
+            {
+                world.RingBell();
+                sound.Play(Cue.Chime);
+            }
         }
         else if (id == 5) ToggleStage();
         else if (game.Phase == Stage.Day)
@@ -491,6 +499,8 @@ public partial class Cinderwatch : Node3D
         camera.Position = Eye + new Vector3(Mathf.Sin(game.Tick * 2.9f), 0, Mathf.Cos(game.Tick * 2.1f)) * jolt;
         int button = automated ? -1 : hud.Hit(pixel);
         int over = button == 0 && game.Phase == Stage.Day && aim < 0 && !hud.Book ? Pad(pixel) : -1;
+        if (capture != null && pose == "blueprint" || reel && frame is >= 28 and < 55)
+            over = 3;
         int hot = over >= 0 ? 40 + over : button;
         if (hot != lastHover && hot > 0) sound.Play(Cue.Hover, .95f + hot % 5 * .04f);
         lastHover = hot;

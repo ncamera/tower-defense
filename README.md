@@ -1,6 +1,6 @@
 # The Last Linocut
 
-An owl carved from ink wakes under a red moon. Guard the lantern pass and keep the horde off the last page of your print. Survive three nights of 260, 600 and 1,100 imps on Windows x64.
+An owl carved from ink wakes above the Bell Orchard. Defend a paper bridge suspended between a cliffside cathedral and a cracked bronze bell. Survive three nights of 260, 600 and 1,100 imps on Windows x64.
 
 **Play on Windows** · On a fresh checkout, follow [Development](#development). After a local export, open `out/windows/Outpost.exe` with the adjacent PCK and data folder in place.
 
@@ -8,7 +8,7 @@ Choose **Play** or **Continue** on the cover. **Save files** opens three indepen
 
 ## First print
 
-1. Choose a tool or press **1–4**. Click an empty site. For weapons, aim down the road and click again. **Tab** toggles between fixed and sweeping fire. Click an existing weapon to re-aim for free. The gold night action turns into **Cancel** while aiming. Right-click cancels aiming or sells a building for a full refund during the day.
+1. Choose a tool or press **1–4**. Hover over an empty site to preview an affordable build. The bright section shows where the center of your shot crosses the road. Click to place a Press or aim a weapon, then click again to lock the weapon in place. **Tab** toggles between fixed and sweeping fire. Click an existing weapon to re-aim for free. Right-click cancels aiming or sells a building for a full refund during the day.
 2. Start with **180 gold**. Each dawn adds 110 and 45 per Press. Unspent gold carries over. Sell your Presses before the final night. Day three closes new Press construction. On days two and three, choose a free proof for that night. Select it again to clear it. Staccato shortens reloads, Red Letter increases damage against heavies and Night Shift accelerates the Seal.
 3. Press **Space** to start a night. Move your rider with **WASD** or the **arrow keys** for automatic covering fire. Left-click to stamp the **Seal**. At 100% speed its base recharge is seven seconds. Each of the first two heavies you catch saves half a second, or one second with Royalty. Automatic kills and repeat stamps earn no bonus.
 4. Protect your 45 integrity. An imp reaching the gate costs one, a heavy costs three. The danger indicator adds up the damage enemies in the final stretch could still deal. **Esc** opens the menu when you are free of placement and workshop controls. **M** toggles mute and **V** reduces motion.
@@ -23,6 +23,8 @@ The owl counts incoming enemies by day and those still to defeat by night. With 
 | 4 | Press | 50 | Invest in the next dawn. It takes up a weapon site. |
 
 ## Permanent plates
+
+Pick a tool with **Left/Right**. Read its route from left to right. Use **Up/Down** to inspect individual plates, **Tab** to focus the purchase button and **Enter** to confirm. Review the Ink balance after purchase before you commit. The **Edition** control changes the difficulty of your next siege.
 
 Each completed victory or defeat banks one **Ink** per 75 kills rounded up, plus three for a win or six for a flawless win. Select a plate and confirm the purchase on the results page or in the first-day workshop (**B**). A root costs one Ink, each specialty seven and the final plate eighteen. You need both specialties before the final plate. A flawless first edition earns exactly one full branch. Try Watermark to stamp the same spot twice, or Ellipsis to jump through a crowd.
 

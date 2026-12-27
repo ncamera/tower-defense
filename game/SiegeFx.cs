@@ -181,10 +181,17 @@ internal partial class SiegeFx : Control
         ProjectBoard();
         if (game.Phase == Stage.Day)
         {
-            for (int i = 0; i < Siege.Pads.Length; i++)
-                if (i != aim && game.Buildings[i] is not (Gear.Empty or Gear.Mill))
-                    Guide(i, game.Buildings[i], game.Aim[i], game.Sweep[i], i == hover ? .95f : .33f);
             if (aim >= 0) Guide(aim, gear, angle, sweep, 1);
+            else if (CanPreview(game, hover, gear))
+            {
+                if (gear != Gear.Mill) Guide(hover, gear, OpeningAngle(hover), sweep, .86f);
+            }
+            else if (hover >= 0 && game.Buildings[hover] is not (Gear.Empty or Gear.Mill))
+                Guide(hover, game.Buildings[hover], game.Aim[hover], game.Sweep[hover], .95f);
+            else
+                for (int i = 0; i < Siege.Pads.Length; i++)
+                    if (game.Buildings[i] is not (Gear.Empty or Gear.Mill))
+                        Guide(i, game.Buildings[i], game.Aim[i], game.Sweep[i], .26f);
         }
         foreach (var line in lines) DrawShot(line);
         foreach (var burst in bursts) Blossom(burst);
@@ -410,6 +417,34 @@ internal partial class SiegeFx : Control
         DrawSetTransform(Vector2.Zero);
     }
 
+    internal static bool CanPreview(Siege siege, int pad, Gear kind) =>
+        pad >= 0 && siege.Phase == Stage.Day && kind != Gear.Empty && siege.Buildings[pad] == Gear.Empty &&
+        siege.Gold >= Siege.Cost(kind) && (kind != Gear.Mill || siege.Night < 3);
+
+    internal static float OpeningAngle(int pad) => MathF.Atan2(-Siege.Pads[pad].Y, -Siege.Pads[pad].X);
+
+    // Highlight just the part of the central ray that crosses the playable lane.
+    // Sweeping and wide attacks can still graze targets on either side.
+    private void RoadContact(Vec p, Vec f, float reach, Vector2 side, Color tint)
+    {
+        Vector2? entry = null;
+        for (int step = 0; step <= 80; step++)
+        {
+            Vec at = p + f * (step * reach / 80);
+            bool inside = at.X is >= -13 and <= 12 && Math.Abs(at.Y - Siege.Center(at.X)) <= Siege.Width(at.X);
+            if (inside) entry ??= Point(at);
+            if (entry is not Vector2 a || inside && step < 80) continue;
+            var b = Point(at);
+            if (a.DistanceSquaredTo(b) > 1)
+            {
+                DrawColoredPolygon([a + side,b + side,b - side,a - side], new Color(tint, .28f));
+                DrawLine(a - side, a + side, tint, 3, true);
+                DrawLine(b - side, b + side, tint, 3, true);
+            }
+            entry = null;
+        }
+    }
+
     private void Guide(int pad, Gear kind, float dir, bool scan, float alpha)
     {
         Vec p = Siege.Pads[pad];
@@ -420,14 +455,16 @@ internal partial class SiegeFx : Control
         var end = Point(p + f * reach);
         var left = Point(p + n * half) - Point(p);
         DrawColoredPolygon([start + left, end + left, end - left, start - left], new Color(tint, alpha * .15f));
-        if (alpha == 1)
+        if (alpha > .8f)
         {
+            RoadContact(p, f, reach, left, tint);
             DrawLine(start,end,Ivory,5,true);
             var axis = (end-start).Normalized();
             Vector2 side = axis.Orthogonal()*5;
             for (int i = 1; i <= 3; i++)
             {
-                Vector2 tip = start.Lerp(end,.23f*i);
+                float offset = reduced || LowFlash ? 0 : .033f * Mathf.Sin(now * 5);
+                Vector2 tip = start.Lerp(end,.23f*i + offset);
                 DrawPolyline([tip-axis*8-side,tip,tip-axis*8+side],tint,3,true);
             }
             DrawCircle(end,8,Ivory,true,-1,true);

@@ -1,36 +1,68 @@
 shader_type spatial;
-render_mode unshaded;
+render_mode unshaded, fog_disabled, shadows_disabled;
 
-uniform float dusk = 0.0;
+uniform sampler2D panorama : source_color, filter_linear_mipmap, repeat_disable;
 uniform float phase = 0.0;
 uniform float brightness = 1.0;
+uniform float dusk = 0.0;
+uniform float chapter = 0.0;
+uniform float echo = 0.0;
+uniform bool fine = true;
+uniform bool contrast = false;
 
-varying vec2 plane;
+// The matte stays rigid. Independent mist, runoff and moving light occupy
+// the air between the remote valley and the suspended crossing.
+float grain(vec2 p) {
+    vec3 v = fract(vec3(p.xyx) * vec3(0.1031, 0.11369, 0.13787));
+    v += dot(v, v.yzx + 19.19);
+    return fract((v.x + v.y) * v.z);
+}
 
-void vertex() {
-    plane = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
+float cloud(vec2 p) {
+    vec2 u = fract(p);
+    vec2 i = floor(p);
+    u = u * u * (3.0 - 2.0 * u);
+    return mix(mix(grain(i), grain(i + vec2(1,0)), u.x),
+               mix(grain(i + vec2(0,1)), grain(i + vec2(1,1)), u.x), u.y);
 }
 
 void fragment() {
-    vec2 p = plane;
-    float t = phase * 0.32;
-    // Feathered horizontal cuts, broken where the tide runs across the grain.
-    float swell = sin(p.x * 0.93 + t + p.y * 1.3) + sin(p.x * 1.73 - t + p.y * 1.23);
-    float brush = p.y + 0.053 * swell + 0.013 * sin(6.3 * p.x + p.y + t);
-    float stripe = sin(brush * 28.0 + t);
-    float glint = smoothstep(0.78, 0.99, stripe) * smoothstep(0.34, 0.95,
-        sin(p.x * 3.1 + p.y * 3.3 - t) * sin(brush * 7.0 + t));
-    float tide = clamp(0.53 + 0.23 * swell + 0.14 * sin(brush * 11.0), 0.0, 1.0);
-    vec3 teal = mix(vec3(0.008,0.052,0.056), vec3(0.036,0.155,0.148), tide);
-    teal += glint * vec3(0.138,0.182,0.141);
-    teal *= mix(vec3(1.0),vec3(0.34,0.47,0.61),dusk);
-    // Reflections from the watch lamps and the copper moon.
-    float watch = 1.0 - smoothstep(0.0, 1.1, abs(p.x - 7.0 + 0.24 * swell));
-    float moon = 1.0 - smoothstep(0.2, 2.3, abs(p.x + 9.1 + 0.31 * swell));
-    teal += vec3(0.47,0.19,0.041) * (watch + moon * 0.51)
-        * (0.035 + glint + 0.28 * smoothstep(0.85,0.995,stripe)) * (0.56 + 0.44 * dusk);
-    float shore = 1.0 - 0.42 * smoothstep(5.2,8.3,abs(p.y + 0.9));
-    float shade = smoothstep(0.25,0.94,sin(p.x * 1.37 + swell * 0.41) * sin(p.x*4.2 + brush));
-    teal *= shore * (1.0 - 0.24 * shade);
-    ALBEDO = teal * brightness;
+    vec2 uv = SCREEN_UV;
+    vec3 stone = texture(panorama, uv).rgb;
+    float t = phase;
+    // Twilight advances across the ravine from the breach.
+    float night = smoothstep(0.0, 0.64, dusk - 0.36 * uv.x);
+    vec3 nocturne = mix(vec3(0.34,0.57,0.90), vec3(0.25,0.78,0.82), min(1.0, chapter));
+    nocturne = mix(nocturne, vec3(0.82,0.37,0.82), max(0.0,chapter - 1.0));
+    vec3 paint = stone * mix(vec3(0.83,0.87,0.94), nocturne * 0.64, night);
+    float warmth = smoothstep(0.06,0.5,stone.r - stone.b);
+    float pulse = sin(2.6*t + uv.y*54.0 + uv.x*118.0);
+    paint += warmth * vec3(0.17,0.044,0.005) * (0.20 + night * (0.88 + 0.12 * pulse));
+
+    // Streaming highlights follow the actual spillway on the upper cliff.
+    float cascade = smoothstep(0.075,0.091,uv.y) * (1.0 - smoothstep(0.23,0.55,uv.y));
+    float lip = abs(uv.x - 0.347 - 0.033 * uv.y);
+    float water = cascade * (1.0 - smoothstep(0.019,0.043,lip));
+    float runoff = cloud(vec2(uv.x * 235.0, (uv.y - t * 0.27) * 17.0));
+    paint += water * smoothstep(0.4,0.92,runoff) * vec3(0.093,0.168,0.19) *
+        (0.15 + smoothstep(0.055,0.23,stone.b));
+
+    vec2 drift = vec2(uv.x * 5.0 - t * 0.064, uv.y * 9.0 + t * 0.083);
+    float mist = cloud(drift);
+    if (fine) mist = 0.67 * mist + 0.33 * cloud(drift * 2.4 + vec2(t * 0.14,0));
+    float valley = smoothstep(0.08,0.37,uv.y) * (1.0 - smoothstep(0.64,0.95,uv.y));
+    float fog = smoothstep(0.28,0.87,mist);
+    vec3 vapor = mix(vec3(0.14,0.28,0.32), nocturne * 0.23, night);
+    paint = mix(paint, vapor, fog * (0.055 + 0.29 * valley));
+    if (fine) {
+        float beam = cloud(vec2((uv.x + 0.34 * uv.y) * 16.0 - t * 0.085, 7.0));
+        paint += smoothstep(0.54,0.97,beam) * (1.0 - uv.y) * (0.10 + 0.90 * mist)
+            * mix(vec3(0.071,0.055,0.021),vec3(0.013,0.033,0.069),night);
+    }
+    // Darken only the socket belt. Keep the amber nave and the river far below.
+    float lane = abs(uv.y - 0.5 + 0.053 * sin((uv.x - 0.5) * 10.56));
+    paint *= mix(0.38,0.94,smoothstep(0.125,0.33,lane));
+    float bell = distance((uv - vec2(0.799,0.185)) * vec2(1.778,1.0),vec2(0.0));
+    paint += echo * vec3(0.40,0.19,0.046) * (1.0 - smoothstep(0.0,0.17,bell));
+    ALBEDO = paint * brightness * (contrast ? 0.32 : 1.0);
 }

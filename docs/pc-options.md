@@ -30,9 +30,9 @@ The [board pointer](../game/BoardPointer.cs) uses [unscaled mouse motion](https:
 
 Economy also disables impact lights. The particle slider scales each preset's budget. Setting it to zero suppresses trails while weapon contacts remain visible. For a slower GPU, try lowering 3D scale before reducing the window size. The interface keeps its logical dimensions. Raising scale above 100% or choosing 8× MSAA can add substantial rendering work. Compare the [same crowded night](siege-metrics.md) before drawing performance conclusions.
 
-## Lantern pass visual checks
+## Bell Orchard visual checks
 
-The illustrated jacket in `game/LanternPass.png` is an original generated background. Godot draws all words and controls separately. The board uses modeled geometry and procedural water. The warm road, rider's cape and gate lamps should stay visible against the cooler banks. The white paper selection and gold start control distinguish the chosen tool from the next action.
+Follow the [orchard playtest and art notes](orchard-art.md). The warm road, rider's cape and gate lamps should stay visible against the cooler gorge. The paper selection and gold start control distinguish the chosen tool from the next action.
 
 - In Graphics or Rendering, hold **P** or press and hold the preview button. Compare brightness at 75% and 125%. Release over another setting and check that the active row and combat position remain unchanged. In Sound, adjust Combat and Alerts separately and listen for a matching example on slider release.
 - After export, use the [capture procedure](localization.md#rendered-acceptance) on a verified secondary display. Compare `menu`, `day`, `proof`, `aim`, `attack`, `danger`, `book`, `dim` and `bright`. Check for silhouettes touching controls. Inspect the aiming guide with the mouse over the tray and confirm no target label covers a status bar.
@@ -43,7 +43,7 @@ The illustrated jacket in `game/LanternPass.png` is an original generated backgr
 Repeat in English and Spanish with large text. Repeat again with high contrast and reduced motion. Keep targets in the same places during motion.
 
 1. Move focus between cover actions. Open Settings, switch tabs quickly and drag a slider during page entry. The lantern should settle on the new choice and the slider should follow the pointer immediately.
-2. Select each tool. Compare the cost beside the coin with the shortcut in a keycap. Cancel an aim using the replacement action, then build and begin the night. Hover over each proof on the next day and compare the effect with the [proof descriptions](../README.md) before committing.
+2. Select each tool. Compare the cost beside the coin with the shortcut in a keycap. Cancel an aim using the replacement action, then build and begin the night. Compare all three free effects on the next day with the [proof descriptions](../README.md) before committing.
 3. Check the owl count and the Seal's eye. Stamp, wait for the timer and stamp again. Click the closed eye, the remaining count and the warning area. None should use the Seal. Compare the warning with an undefended approach. Only positive damage should display.
 4. Use **B** on day one. Browse every branch with the arrows. Check the lock, price and completion marks, then use **Tab** to find purchase. Inspect a locked plate without spending Ink. Buy an available one and confirm the new balance. Repeat on the victory or defeat page.
 5. Check the scene cuts and watch the moving focus at normal speed in a `--reel` recording. Reduced motion should settle all ornaments immediately, while the cooldown and changing values stay live.

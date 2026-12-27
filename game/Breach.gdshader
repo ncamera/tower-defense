@@ -11,6 +11,8 @@ uniform vec4 seal_pool;
 uniform vec4 burst_pool;
 uniform vec4 wax_pool;
 uniform float dusk = 0.0;
+uniform float phase = 0.0;
+uniform float chapter = 0.0;
 
 varying vec3 relief;
 varying vec3 local;
@@ -89,8 +91,12 @@ void fragment() {
         } else {
             // Cool moonlight through a narrow window, with warm pools at
             // the two physical watch lamps and the gatehouse.
-            float beam = cos(0.34 * p.x - 0.24 * p.y);
-            float shafts = smoothstep(0.36, 0.79, cos(0.8 * p.x - 0.49 * p.y + 0.25));
+            float beam = cos(0.34 * p.x - 0.24 * p.y + phase * 0.35);
+            float shadow_front = smoothstep(0.0, 0.64, dusk - 0.36 * (p.x / 32.0 + 0.5));
+            vec3 twilight = mix(vec3(0.75,0.90,1.0),vec3(0.58,0.97,0.98),min(1.0,chapter));
+            twilight = mix(twilight,vec3(1.0,0.74,0.92),max(0.0,chapter - 1.0));
+            ink *= mix(vec3(1.0), twilight, shadow_front * bank * 0.72);
+            float shafts = smoothstep(0.36, 0.79, cos(0.8 * p.x - 0.49 * p.y + 0.25 + phase * 0.29));
             float glow = min(distance(p, lamps.xy), distance(p, lamps.zw));
             float light = 1.0 - smoothstep(0.0, 3.6, glow);
             ink *= 1.0 - 0.15 * border + 0.055 * beam;
@@ -106,7 +112,7 @@ void fragment() {
                 ink += vec3(0.29,0.105,0.017) * light_cut * light_cut * dusk * bank;
             }
             ink += (0.17 + 0.83 * dusk) * shafts * vec3(0.025, 0.044, 0.067) * (0.34 + 0.66 * bank);
-            float ground = 1.0 - smoothstep(0.1, 0.24, local.y);
+            float ground = 1.0 - smoothstep(0.1, 0.24, abs(local.y));
             ink += vec3(0.24, 0.10, 0.018) * ground * (1.0 - smoothstep(0.2, 3.6, distance(p, vec2(12.0, 0.82))));
             vec3 glow_color = alarm ? vec3(0.37, 0.055, 0.02) : vec3(0.28, 0.14, 0.035);
             ink += glow_color * ground * light * (0.14 + 0.86 * dusk) * (0.56 + 1.35 * light);
@@ -125,7 +131,11 @@ void fragment() {
     }
     // Gold paper screens and lanterns hold their heat on the cold bank.
     if (terrain) {
-        EMISSION = COLOR.a * vec3(0.58,0.26,0.045) * (0.36 + dusk * 0.64);
+        float lantern = smoothstep(0.0, 0.52, dusk - 0.46 * (local.x / 32.0 + 0.5));
+        EMISSION = COLOR.a * vec3(0.66,0.27,0.045) * (0.28 + lantern * 0.72);
+        float depth = smoothstep(1.5,5.0,-local.y);
+        ink = mix(ink, vec3(0.017,0.038,0.070), depth);
+        EMISSION += depth * mix(vec3(0.029,0.059,0.091), vec3(0.009,0.021,0.042), dusk);
     }
     ALBEDO = ink;
 }

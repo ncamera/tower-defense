@@ -20,10 +20,14 @@ internal partial class Studio
         }
         if (!prefs.Contrast && !prefs.LowFlash)
         {
-            Vector2 flame = new(876,455);
-            float pulse = .84f + .12f * Mathf.Sin(time*2.2f) + .04f * Mathf.Sin(time*4.8f);
-            for (int i = 1; i <= 12; i++)
-                DrawCircle(flame,10+i*3.9f,new Color(Gold,.032f*pulse),true,-1,true);
+            // Three light pools on the guide moths in the illustration.
+            for (int moth = 0; moth < 3; moth++)
+            {
+                Vector2 flame = moth switch { 0 => new(712,277), 1 => new(793,249), _ => new(821,188) };
+                float pulse = .7f + .25f * Mathf.Sin(time * 2.2f + moth * 1.6f);
+                for (int i = 1; i <= 8; i++)
+                    DrawCircle(flame, 4 + i * 3.2f, new Color(Gold,.056f * pulse), true,-1,true);
+            }
         }
         if (!Quiet)
         {
@@ -37,7 +41,7 @@ internal partial class Studio
                 DrawCircle(p,3.6f,new Color(Gold,.12f*strength),true,-1,true);
                 DrawCircle(p,1+i%3*.38f,new Color(Gold,.87f*strength),true,-1,true);
             }
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < 4; i++)
             {
                 float t = (time*(.039f + .003f*i) + i*.161f)%1;
                 float x = 560 + i*177%697 + 52*Mathf.Sin(i+t*11) - t*96;
@@ -49,16 +53,26 @@ internal partial class Studio
             DrawSetTransform(Vector2.Zero);
         }
 
-        // Three nights, waxing toward the full moon on the jacket.
-        for (int i = 0; i < 3; i++)
+        // A gilt seal held aloft by the same two sweeping tails as the swallow.
+        float bloom = Quiet ? 1 : Mathf.SmoothStep(0, 1, Entry);
+        for (int i = -1; i <= 1; i += 2)
         {
-            float x = 88 + 30*i;
-            DrawCircle(new(x,65),9,Gold,true,-1,true);
-            if (i < 2) DrawCircle(new(x-5-5*i,63),8.8f,prefs.Contrast ? Colors.Black : Deep,true,-1,true);
+            float reach = 132 * bloom;
+            Line(250 + 25*i, 59, 250 + (25+reach)*i, 59, Gold, 1);
+            for (int j=0; j<3; j++)
+            {
+                float x = 250 + i * (31 + 16*j);
+                DrawColoredPolygon([new(x,59),new(x+i*18,56-j),new(x+i*37,43-2*j)], Gold);
+            }
+            Diamond(250 + 169*i,59,3,Gold);
         }
-        Stroke(173,65,128);
-        Text(74,144,T("menu.cover.first"),70,Type,359,display);
-        Text(69,232,T("menu.cover.second"),124,Type,399,display);
+        DrawCircle(new(250,54),15,Gold,true,-1,true);
+        DrawCircle(new(256,49),14,Deep,true,-1,true);
+        Diamond(258,47,5,Pale);
+        Diamond(250,76,3,Gold);
+        Text(77,147,T("menu.cover.first"),70,Type,359,display);
+        Text(71,235,T("menu.cover.second"),124,new Color(Red,.85f),399,display);
+        Text(69,232,T("menu.cover.second"),124,prefs.Contrast ? Type : Sun,399,display);
         if (subtitle.Length > 0) Text(79,272,subtitle,19,LightJade,374);
         if (!pointer) Text(79,672,T("menu.cover.keys"),15,Smoke,379);
     }
@@ -72,16 +86,32 @@ internal partial class Studio
         Line(x,y+4,x+.68f*length*t,y+2,new Color(Gold,.7f));
     }
 
-    // Irregular cuts at the tips keep the body of the impression solid under text.
+    private void Corner(float x, float y, int dx, int dy)
+    {
+        Vector2 P(float u, float v) => new(x+u*dx,y+v*dy);
+        DrawPolyline([P(2,54),P(2,13),P(13,2),P(65,2)],Gold,1.2f,true);
+        DrawPolyline([P(7,29),P(7,14),P(14,7),P(29,7)],Edge,1,true);
+        DrawColoredPolygon([P(10,13),P(16,10),P(23,20),P(15,16)],Gold);
+    }
+
     private void Brush(Rect2 box, Color fill)
     {
         float x = box.Position.X, u = box.End.X, y = box.Position.Y, v = box.End.Y;
-        DrawColoredPolygon([new(x,y+4),new(x+96,y+1),new(u-7,y),new(u-33,y+5),
-            new(u,y+4),new(u-6,y+14),new(u-4,v-14),new(u-23,v-10),new(u-2,v-9),
-            new(u-13,v-4),new(x+15,v),new(x+20,v-4),new(x,v-3),new(x+5,v-15),
-            new(x+2,y+12),new(x+16,y+9)],fill);
-        Line(x+9,y+1,x+57,y,fill,1.5f);
-        Line(u-78,v-1,u-4,v-2,fill,1.5f);
+        float mid = (y + v) * .5f;
+        bool bright = fill == Gold || fill == Sun;
+        Color edge = bright ? Ink : Gold;
+        Vector2[] shape = [new(x,mid),new(x+9,y+9),new(x+21,y+2),new(u-21,y+2),new(u-9,y+9),
+            new(u,mid),new(u-9,v-9),new(u-21,v-2),new(x+21,v-2),new(x+9,v-9)];
+        DrawColoredPolygon(shape,fill);
+        DrawPolyline([..shape,shape[0]],bright ? Pale : Edge,1,true);
+        Line(x+20,y+6,u-20,y+6,new Color(edge,.42f));
+        Line(x+20,v-6,u-20,v-6,new Color(edge,.42f));
+        Diamond(u-14,mid,4,edge);
+        if (bright)
+        {
+            for (int i = -1; i <= 1; i+=2)
+                DrawColoredPolygon([new(u-22,mid),new(u-34,mid+i*5),new(u-51,mid+i*8)],edge);
+        }
     }
 
     private void Diamond(float x,float y,float r,Color tint) =>

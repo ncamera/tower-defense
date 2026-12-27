@@ -47,6 +47,11 @@ public partial class Cinderwatch
             RenderingServer.FramePostDraw += Capture;
         }
         if (verify || pose == "day" || checkDisplay) return;
+        if (pose == "blueprint")
+        {
+            selected = Gear.Lance;
+            return;
+        }
         if (pose is "preview" or "dim" or "bright")
         {
             parent = Page.Cover;
@@ -190,6 +195,7 @@ public partial class Cinderwatch
             if (frame == -90) { tab = ImpactTab; ShowPage(Page.Options,tab); sound.Play(Cue.Select); }
             if (frame == 0) { ShowPage(Page.Closed); sound.Play(Cue.Page); }
             if (frame < 0) return;
+            if (frame == 12) Click(new(1022,129), false);
             if (frame == 24) Click(new(450,108), false);
             if (frame == 55) Click(fx.Point(Siege.Pads[3]), false);
             if (frame == 98) Click(fx.Point(Siege.Pads[6]), false);
@@ -204,8 +210,9 @@ public partial class Cinderwatch
                 sound.Mute(false);
                 sound.Play(game.Phase == Stage.Won ? Cue.Victory : Cue.Defeat);
             }
-            if (frame == 1020) Click(new(611,508), false);
-            if (frame == 1120) Click(new(1090,504), false);
+            if (frame == 1020) Click(new(779,218), false);
+            if (frame == 1060) Click(new(1064,407), false);
+            if (frame == 1120) Click(new(640,565), false);
             if (frame == 1190) sound.Mute(true);
             if (frame >= 1212) { GetTree().Quit(); return; }
             if (game.Phase == Stage.Night)
@@ -247,6 +254,11 @@ public partial class Cinderwatch
             if (!ok) throw new InvalidOperationException(message);
         }
         Vector2 At(int pad) => fx.Point(Siege.Pads[pad]);
+        void BookKey(Key key)
+        {
+            Check(hud.Navigate(key, out int action), "Workshop consumed keyboard action");
+            if (action != 0) Command(action);
+        }
         switch (frame)
         {
             case 2:
@@ -263,7 +275,10 @@ public partial class Cinderwatch
                 Click(new(1020,45), false);
                 Command(5);
                 Check(hud.Book && game.Phase == Stage.Day, "Workshop blocks launch");
-                Click(new(1090,635), false);
+                Check(hud.Hit(new(640,565)) == -1, "No purchase without Ink");
+                Click(new(640,565), false);
+                Check(profile.Plates == 0 && profile.Embers == 0, "No free plate");
+                Click(new(1090,649), false);
                 Check(!hud.Book, "Workshop closed");
                 Click(new(317, 660), false);
                 Click(At(8), false);
@@ -308,24 +323,43 @@ public partial class Cinderwatch
                 break;
             case 5:
                 int before = profile.Embers;
-                Click(new(161,508), false);
-                Click(new(1090,504), false);
-                Check(hud.FocusNode == 3 && profile.Plates == 0, "Locked capstone");
-                Click(new(161,300), false);
-                Click(new(1090,504), false);
-                Click(new(1090,504), false);
+                for (int branch = 3; branch >= 0; branch--)
+                {
+                    Click(new(189 + branch * 301, 218), false);
+                    Check(hud.FocusNode == branch * 4, "Tool tab opens its first plate");
+                    Click(new(640,460), false);
+                    Check(hud.FocusNode == branch * 4 + 2, "Inspect second specialty on current tool");
+                }
+                BookKey(Key.Left);
+                Check(hud.FocusNode == 12, "Keyboard wraps to Seal");
+                BookKey(Key.Right);
+                BookKey(Key.Down);
+                BookKey(Key.Enter);
+                Check(hud.FocusNode == 1 && profile.Embers == before, "Keyboard only inspects specialties");
+                Click(new(1064,407), false);
+                Click(new(640,565), false);
+                Check(hud.FocusNode == 3 && profile.Plates == 0 && profile.Embers == before, "Locked capstone");
+                Click(new(216,407), false);
+                BookKey(Key.Down);
+                BookKey(Key.Up);
+                BookKey(Key.Enter);
+                BookKey(Key.Tab);
+                Check(profile.Plates == 0 && profile.Embers == before, "Inspect and focus without spending");
+                BookKey(Key.Enter);
+                Check(profile.Plates == 1 && profile.Embers == before - 1, "Explicit keyboard purchase");
+                Click(new(640,565), false);
                 Check(profile.Plates == 1 && profile.Embers == before - 1, "Buy once");
                 CheckProfile();
-                Click(new(216,635), false);
-                Click(new(1090,635), false);
+                Click(new(216,649), false);
+                Click(new(1090,649), false);
                 Check(game.Phase == Stage.Day && game.Buildings[8] == Gear.Lance
                     && game.Edition == 2 && game.Plates == 1, "Retried layout in next edition");
                 break;
             case 6:
                 Click(new(1020,45), false);
-                Click(new(107,401), false);
-                Click(new(1090,504), false);
-                Click(new(1090,635), false);
+                Click(new(640,351), false);
+                Click(new(640,565), false);
+                Click(new(1090,649), false);
                 Check(game.Plates == 3 && game.Gold == 0 && game.Buildings[8] == Gear.Lance,
                     "Apply before first night and preserve purchases");
                 int bank = profile.Embers;

@@ -21,18 +21,28 @@ internal static class BreachPieces
     public static ArrayMesh Platform(int rank, bool vacant = false)
     {
         var m = new BreachMesh();
-        m.Spire(Zero, .96f, .91f, .13f, Ink, 12);
+        m.Spire(Zero, .96f, .91f, .13f, "171c2a", 16);
+        m.Spire(Up*.13f,.935f,.89f,.05f,"b97648",16);
+        m.Disc(Up*.185f,.86f,"15253a",32);
+        m.Ring(.90f,.049f,.19f,vacant ? "+dbab6a" : Gold,32);
+        // Four enamel leaves frame the plus without competing with the selection halo.
+        for (int i = 0; i < 4; i++)
+        {
+            var d = Right.Rotated(Down,Mathf.Tau*(i+.5f)/4);
+            var edge = Up*.20f + d*.78f;
+            var tangent = d.Cross(Up)*.14f;
+            m.Quad(edge+d*.18f,edge+tangent,edge-d*.18f,edge-tangent,"df8759");
+            m.Cut(edge+Up*.008f+d*.13f,edge+Up*.008f-d*.12f,.13f,"8b3242");
+        }
         if (vacant)
         {
-            m.Spire(Up*.13f,.90f,.84f,.054f,"4b6961",12);
-            m.Disc(Up*.19f,.735f,"1a3d40",24);
-            m.Ring(.785f,.045f,.20f,"+c79c60",24);
+            m.Disc(Up*.19f,.60f,"264353",32);
+            m.Ring(.63f,.037f,.205f,"+b88a56",32);
             for (int i = 0; i < 2; i++)
-                m.Box(Up*(.214f+i*.009f),new(.65f,.034f,.099f),"+f1d18c", i*Mathf.Pi/2);
+                m.Box(Up*(.224f+i*.009f),new(.76f,.05f,.132f),"+ffe2a3", i*Mathf.Pi/2);
             return m.Bake();
         }
-        m.Spire(Up*.13f,.935f,.895f,.07f,Gold,12);
-        m.Disc(Up*.21f,.84f,Ink,24);
+        m.Spire(Up*.19f,.78f,.76f,.034f,Ink,24);
         m.Ring(.76f,.032f,.23f,"a38a73");
         for (int i = 0; i < rank; i++)
         {

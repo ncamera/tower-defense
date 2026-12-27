@@ -10,8 +10,32 @@ public partial class SiegeHud
     private int nav;
     private Vector2 lastMouse;
 
-    // Arrows browse the plate grid, Tab visits the purchase, edition and exit controls.
-    // Enter on a plate only inspects it, never spends the player's Ink.
+    private static readonly Rect2 ReturnButton = new(961, 619, 260, 60),
+        Editions = new(57, 619, 271, 60), Purchase = new(442, 536, 396, 58);
+
+    private static Rect2 ToolTab(int branch) => new(43 + 301 * branch, 172, 291, 90);
+    private static Rect2 NodeBox(int index) => (index % 4) switch
+    {
+        0 => new(43, 354, 345, 104),
+        1 => new(464, 303, 352, 99),
+        2 => new(464, 412, 352, 99),
+        _ => new(892, 354, 345, 104)
+    };
+
+    private int BookHit(Vector2 pos)
+    {
+        if (ReturnButton.HasPoint(pos)) return Finished ? 8 : 9;
+        if (Cleared > 0 && Editions.HasPoint(pos)) return 10;
+        if (Purchase.HasPoint(pos) && Defense.PrintTree.CanBuy(plates, FocusNode, bank)) return 36;
+        for (int i = 0; i < 4; i++)
+        {
+            if (ToolTab(i).HasPoint(pos)) return 20 + i * 4;
+            if (NodeBox(i).HasPoint(pos)) return 20 + FocusNode / 4 * 4 + i;
+        }
+        return -1;
+    }
+
+    // Changing tools inspects the first plate. Only Tab can focus a purchase.
     public bool Navigate(ButtonKey key, out int command)
     {
         command = 0;
@@ -24,21 +48,10 @@ public partial class SiegeHud
         int exit = Finished ? 8 : 9;
         if (browse)
         {
+            int step = key is ButtonKey.Left or ButtonKey.Up ? -1 : 1;
             int branch = FocusNode / 4, tier = FocusNode % 4;
-            if (key == ButtonKey.Up) tier = tier switch { 0 => 3, 3 => 1, _ => 0 };
-            if (key == ButtonKey.Down) tier = tier switch { 0 => 1, 3 => 0, _ => 3 };
-            if (key is ButtonKey.Left or ButtonKey.Right)
-            {
-                int step = key == ButtonKey.Left ? -1 : 1;
-                if (tier is 1 or 2)
-                {
-                    int column = (2 * branch + tier - 1 + step + 8) % 8;
-                    branch = column / 2;
-                    tier = column % 2 + 1;
-                }
-                else branch = (branch + step + 4) % 4;
-            }
-            command = nav = 20 + branch * 4 + tier;
+            command = nav = 20 + (key is ButtonKey.Left or ButtonKey.Right
+                ? (branch + step + 4) % 4 * 4 : branch * 4 + (tier + step + 4) % 4);
         }
         else if (confirm)
         {
@@ -56,106 +69,150 @@ public partial class SiegeHud
     {
         Rect2 field = new(0, 0, 1280, 720);
         if (!HighContrast) DrawTextureRect(landscape, field, false);
-        DrawRect(field, new Color(Ink, HighContrast ? 1 : .85f));
+        DrawRect(field, new Color(Ink, HighContrast ? 1 : .35f));
+        DrawRect(new(0, 267, 1280, 453), new Color(Ink, .67f));
+        DrawRect(new(0, 519, 1280, 201), new Color(Ink, .78f));
+        Rect2 banner = new(344, 73, 592, 92);
+        DrawColoredPolygon(Bevel(banner, 18), new Color(Ink, .85f));
+        Frame(banner, Brass, 1, 18);
         string heading = !Finished ? "hud.workshop.archive" : battle.Phase == Stage.Lost ?
             "hud.workshop.defeat" : battle.Escaped == 0 ? "hud.workshop.flawless" : "hud.workshop.victory";
-        Title(56, 145, T(heading), 46, battle.Phase == Stage.Lost ? Warning : Pale, max: 440);
+        Title(640, Finished ? 106 : 117, T(heading), 43, battle.Phase == Stage.Lost ? Warning : Pale, true, 535);
         if (Finished)
         {
-            Text(57, 173, T("hud.workshop.summary", battle.Kills, battle.Escaped, battle.KillCounts[4]),
-                15, Jade, max: 415);
-            Text(522, 145, T("hud.workshop.reward", battle.Reward), 25, Gold, max: 160);
+            Text(579, 130, T("hud.workshop.summary", battle.Kills, battle.Escaped, battle.KillCounts[4]),
+                16, Jade, true, max: 375);
+            Text(833, 131, T("hud.workshop.reward", battle.Reward), 20, Gold, true, max: 114);
         }
-        else if (Hints) Text(57, 173, T("hud.workshop.inspect"), 15, Jade, max: 585);
-        int count = System.Numerics.BitOperations.PopCount((uint)plates);
-        Text(810, 139, T("hud.workshop.progress", count), 16, Pale, true, max: 235);
-        for (int i = 0; i < 16; i++)
-        {
-            float tick = 710 + 13 * i;
-            if (i < count) Cut(tick, 160, tick + 4, 151, Gold, 4);
-            else Diamond(tick + 2, 156, 3, Edge);
-        }
+        Text(640, Finished ? 154 : 146, T("hud.workshop.permanent"), 16, Paper, true, body, 546);
 
-        for (int branch = 0; branch < 4; branch++) Branch(branch);
+        for (int i = 0; i < 4; i++) Branch(i);
+        Tag(216, 289, T("hud.workshop.start"), Gold, true, 340);
+        Tag(640, 289, T("hud.workshop.fork"), Gold, true, 420);
+        Tag(1064, 289, T("hud.workshop.final"), Gold, true, 340);
+        BranchCrest(216);
+        BranchCrest(1064);
+        int root = FocusNode / 4 * 4;
+        for (int side = 1; side <= 2; side++)
+        {
+            Vine(root, root + side);
+            Vine(root + side, root + 3);
+        }
+        for (int i = root; i < root + 4; i++) PlateStamp(i);
         PlateDetails();
         Footer();
     }
 
+    private void BranchCrest(float x)
+    {
+        for (int side = -1; side <= 1; side += 2)
+        {
+            DrawSetTransform(new(x, 323), 0, new(side, 1));
+            Cut(16, 0, 124, 0, Brass, 1);
+            DrawPolyline([new(17, 0), new(34, -6), new(58, -6), new(75, 0)], Brass, 1, true);
+            DrawColoredPolygon([new(25, 0), new(43, 9), new(57, 7), new(40, 3)], Brass);
+            DrawColoredPolygon([new(46, -6), new(54, -13), new(68, -14), new(58, -8)], Brass);
+            Diamond(125, 0, 4, Gold);
+        }
+        DrawSetTransform(Vector2.Zero);
+        DrawCircle(new(x, 323), 12, Brass, false, 1, true);
+        Diamond(x, 323, 9, Gold);
+        Diamond(x, 323, 5, Rust);
+    }
+
     private void Branch(int branch)
     {
-        int index = 4 * branch;
-        float x = NodeBox(index).GetCenter().X;
-        Color pigment = branch switch { 0 => Jade, 1 => Paper, 2 => Warning, _ => Gold };
-        int icon = branch == 3 ? 4 : branch;
-        Emblem(icon, x - 51, 229, pigment, Gold, Ink, .84f);
-        Title(x - 20, 239, T(Tools[icon]), 32, pigment, max: 115);
-        if (Finished)
-            Text(x, 565, T("hud.workshop.kills", battle.KillCounts[branch]), 15, Pale, true, max: 211);
-
-        for (int side = 1; side <= 2; side++)
+        Rect2 box = ToolTab(branch);
+        bool active = branch == FocusNode / 4;
+        bool pointed = nav == 0 && box.HasPoint(Pointer) && hover == 20 + branch * 4;
+        float x = box.Position.X, y = box.GetCenter().Y;
+        Block(box, active ? Teal : new Color(Ink, .9f), active || pointed ? Gold : Brass);
+        if (active)
         {
-            Vine(index, index + side, pigment, branch * .045f);
-            Vine(index + side, index + 3, pigment, branch * .045f + .17f);
+            Frame(box.Grow(-4), Brass, 1, 5);
+            Cut(x + 26, box.End.Y - 2, box.End.X - 26, box.End.Y - 2, Gold, 4);
+            Diamond(x + 145, box.End.Y, 7, Gold);
         }
-        for (int i = index; i < index + 4; i++) PlateStamp(i, pigment);
+        if (pointed) Frame(box.Grow(-3), Pale, 2, 5);
+        Relic(branch, x + 51, y, 88);
+        Title(x + 104, y + (Finished ? -6 : 4), T(Tools[branch == 3 ? 4 : branch]), 32,
+            active ? Gold : Pale, max: 166);
+        if (Finished) Text(x + 104, y + 14, T("hud.workshop.kills", battle.KillCounts[branch]),
+            15, Jade, max: 167);
+        for (int tier = 0; tier < 4; tier++)
+        {
+            float a = x + 111 + tier * 27, b = y + (Finished ? 28 : 22);
+            if (tier < 3) Cut(a, b, a + 27, b, Brass, 1);
+            Diamond(a, b, 6, Owned(branch * 4 + tier) ? Gold : Faded);
+            if (!Owned(branch * 4 + tier)) Diamond(a, b, 4, Ink);
+        }
     }
 
-    // Ink reaches the fork first, then the two twigs meet at the capstone.
-    private void Vine(int from, int to, Color pigment, float delay)
+    // Engraved stems meet at each plate, with a bud where each stem branches.
+    private void Vine(int from, int to)
     {
-        Rect2 top = NodeBox(from), bottom = NodeBox(to);
-        Vector2 start = new(top.GetCenter().X, top.End.Y);
-        Vector2 end = new(bottom.GetCenter().X, bottom.Position.Y);
-        float growth = reduced ? 1 : Mathf.Clamp((bookAge - delay) / .17f, 0, 1);
-        if (growth <= 0) return;
-        Color stroke = Owned(from) ? pigment : Edge;
-        float direction = Math.Sign(end.X - start.X);
+        var left = NodeBox(from);
+        var right = NodeBox(to);
+        Vector2 start = new(left.End.X, left.GetCenter().Y), end = new(right.Position.X, right.GetCenter().Y);
+        Color stroke = Owned(from) ? Jade : Brass;
+        float growth = reduced ? 1 : Mathf.Clamp((bookAge - (from % 4 == 0 ? 0 : .15f)) / .22f, 0, 1);
         Vector2 last = start;
-        for (int i = 1; i <= 8; i++)
+        for (int i = 1; i <= 16; i++)
         {
-            float t = Math.Min(i / 8f, growth);
-            Vector2 point = start.BezierInterpolate(start + new Vector2(direction * 4, 20),
-                end - new Vector2(direction * 2, 28), end, t);
-            DrawLine(last, point, stroke, (Owned(from) ? 4 : 3) - t * 1.6f, true);
-            if (i == 5 && t >= .625f)
+            float t = Math.Min(i / 16f, growth);
+            Vector2 point = start.BezierInterpolate(start + new Vector2(48, 0), end - new Vector2(48, 0), end, t);
+            DrawLine(last, point, stroke, Owned(from) ? 3 : 2, true);
+            if (i == 8 && growth >= .5f)
             {
-                float scale = Math.Min(1, (growth - .62f) * 3);
-                DrawSetTransform(point, direction * .7f, new(scale, scale));
-                DrawColoredPolygon([new(0, 0), new(-11, -4), new(-6, -6), new(-11, -12),
-                    new(-4, -10), new(0, -19), new(3, -9), new(10, -13), new(6, -6), new(11, -5)],
-                    Owned(from) ? Warning : stroke);
-                Cut(0, 0, 0, -10, Ink, 1);
+                DrawSetTransform(point, (end.Y > start.Y ? 1 : -1) * .89f);
+                for (int side = -1; side <= 1; side += 2)
+                    DrawColoredPolygon([new(-3, 0), new(-2, side * 7), new(10, side * 13), new(4, side * 4)], stroke);
                 DrawSetTransform(Vector2.Zero);
+                Diamond(point.X, point.Y, 5, Gold);
             }
-            if (t >= growth) break;
             last = point;
+            if (t >= growth) break;
         }
+        if (growth >= 1) DrawColoredPolygon([end, end + new Vector2(-10, -6), end + new Vector2(-10, 6)], stroke);
     }
 
-    private void PlateStamp(int index, Color pigment)
+    private void PlateStamp(int index)
     {
         Plate node = Defense.PrintTree.Nodes[index];
-        Rect2 box = NodeBox(index);
-        var center = box.GetCenter();
+        var box = NodeBox(index);
+        float x = box.Position.X, y = box.Position.Y, right = box.End.X;
         bool owned = Owned(index), active = index == FocusNode, available = (node.Requires & plates) == node.Requires;
-        Color text = active ? Ink : available ? Pale : Faded;
-        if (active || hover == index + 20) Surface(box, index + 20, active);
-        else if (available && !owned) Block(box, Teal, Edge, false);
-        float y = center.Y - 10;
-        Engraving(index, center.X - (owned || !available ? 14 : 19), y, active ? Rust : available ? pigment : Faded,
-            1 + focus[20 + index] * .12f);
-        if (owned || !available)
-            StateMark(center.X + 15, y, owned, active ? Ink : owned ? Jade : Faded,
-                active && !reduced ? 1 + stampPulse * stampPulse * .6f : 1);
+        Color text = active ? Ink : Pale;
+        Color accent = active ? Rust : owned ? Jade : Gold;
+        Block(box, active ? Paper : available ? Teal : Ink, active ? Gold : available ? Brass : Edge);
+        if (active)
+        {
+            Frame(box.Grow(-4), Brass, 1, 4);
+            Diamond(x, y + 50, 7, Gold);
+        }
+        if (hover == index + 20 && (nav != 0 || box.HasPoint(Pointer)))
+            Frame(box.Grow(-3), active ? Ink : Pale, 2, 5);
+        float pulse = reduced || !active ? 0 : Math.Max(stampPulse, 1 - Mathf.Clamp(plateAge / .18f, 0, 1));
+        Engraving(index, x + 27, y + 23, accent, 1.2f + pulse * .25f);
+        Text(x + 50, y + 30, T(node.Name), 18, accent, max: owned ? 135 : 178);
+        if (owned)
+        {
+            StateMark(right - 143, y + 23, true, accent);
+            Text(right - 70, y + 29, T("hud.workshop.paid", node.Cost), 15, text, true, max: 119);
+        }
         else
         {
-            Color price = active ? Ink : bank >= node.Cost ? Gold : Warning;
-            PriceDrop(center.X + 4, y, price);
-            Text(center.X + 13, y + 6, T("hud.workshop.cost", node.Cost), 16, price, max: 25);
-            if (bank < node.Cost)
-                Cut(center.X + 13, y + 9, center.X + (node.Cost < 10 ? 23 : 33), y + 9, price);
+            if (!available) StateMark(right - 92, y + 23, false, text);
+            PriceDrop(right - 60, y + 23, accent);
+            Text(right - 47, y + 30, T("hud.workshop.cost", node.Cost), 18, text, max: 33);
         }
-        Text(center.X, center.Y + 18, T(node.Name), 16, text, true, max: box.Size.X - 8);
+        Cut(x + 17, y + 41, right - 17, y + 41, active ? Brass : Edge, 1);
+        string effect = T(node.Effect);
+        int size = LargeText ? 20 : 18;
+        while (size > MinEffectSize && !EffectFits(effect, size)) size--;
+        float height = bold.GetMultilineStringSize(effect, HorizontalAlignment.Center, EffectWidth, size).Y;
+        DrawMultilineString(bold, new(box.GetCenter().X - EffectWidth / 2, y + 68 - height / 2 + bold.GetAscent(size)),
+            effect, HorizontalAlignment.Center, EffectWidth, size, 2, text);
     }
 
     private void StateMark(float x, float y, bool owned, Color tint, float size = 1)
@@ -171,7 +228,7 @@ public partial class SiegeHud
         DrawSetTransform(Vector2.Zero);
     }
 
-    // Sixteen relief marks share their silhouettes between the tree and the inspection seal.
+    // One relief mark per plate.
     private void Engraving(int index, float x, float y, Color tint, float size)
     {
         DrawSetTransform(new(x, y), -.08f, new(size, size));
@@ -252,13 +309,12 @@ public partial class SiegeHud
             new(x, y + 7), new(x - 4, y + 5), new(x - 5, y + 1)], tint);
     }
 
-    private const int EffectWidth = 234, EffectHeight = 80, MinEffectSize = 14;
+    private const int EffectWidth = 314, MinEffectSize = 15;
 
     private bool EffectFits(string text, int size)
     {
-        // Measure all lines before applying the four-line drawing limit.
-        Vector2 bounds = body.GetMultilineStringSize(text, HorizontalAlignment.Center, EffectWidth, size);
-        return bounds.X <= EffectWidth && bounds.Y <= Math.Min(EffectHeight, 4 * body.GetHeight(size));
+        Vector2 bounds = bold.GetMultilineStringSize(text, HorizontalAlignment.Center, EffectWidth, size);
+        return bounds.X <= EffectWidth && bounds.Y <= Math.Min(51, 2 * bold.GetHeight(size));
     }
 
     internal void VerifyPlateLayout()
@@ -270,91 +326,104 @@ public partial class SiegeHud
                 throw new InvalidOperationException(
                     $"Shorten {role} in {Culture.Name}. Measured {measured}px, expected one line within {available}px.");
         }
-        CheckLine("hud.workshop.timing", T("hud.workshop.timing"), body, 258);
-        CheckLine("hud.workshop.purchased", T("hud.workshop.purchased"), bold, 178);
+        CheckLine("hud.workshop.earn", T("hud.workshop.earn"), bold, 372);
+        CheckLine(nameof(WinInk), WinInk(48, false, 4), bold, 372);
+        CheckLine(nameof(WinInk), WinInk(51, true, 4), bold, 372);
+        CheckLine("hud.workshop.permanent", T("hud.workshop.permanent"), bold, 546);
+        CheckLine("hud.workshop.fork", T("hud.workshop.fork"), label, 420);
         for (int i = 0; i < 4; i++)
             CheckLine(Tools[i], T("hud.hint.shortfall", T(Tools[i]), Siege.Cost((Gear)(i + 1))), body, 554);
-        for (int i = 0; i < Defense.PrintTree.Nodes.Length; i++)
+        foreach (var node in Defense.PrintTree.Nodes)
         {
-            Plate node = Defense.PrintTree.Nodes[i];
-            float width = NodeBox(i).Size.X;
-            CheckLine(node.Name, T(node.Name), bold, width - 8);
-            CheckLine(nameof(node.Cost), T("hud.workshop.cost", node.Cost), bold, 25);
-            CheckLine("hud.workshop.unavailable", T("hud.workshop.action", T("hud.workshop.unavailable"), node.Cost), bold, 178);
-            CheckLine("hud.workshop.insufficient", T("hud.workshop.action", T("hud.workshop.insufficient"), node.Cost), bold, 214);
-            CheckLine("hud.workshop.buy", T("hud.workshop.action", T("hud.workshop.buy"), node.Cost), bold, 214);
+            CheckLine(node.Name, T(node.Name), bold, 135);
+            CheckLine(nameof(Owned), T("hud.workshop.paid", node.Cost), body, 119);
+            CheckLine(nameof(node.Cost), T("hud.workshop.cost", node.Cost), bold, 33);
+            CheckLine(nameof(Purchase), T("hud.workshop.buy", T(node.Name), node.Cost), bold, 360);
+            CheckLine(nameof(Requirements), Requirements(node.Requires), bold, 368);
             if (!EffectFits(T(node.Effect), MinEffectSize))
                 throw new InvalidOperationException(
-                    $"Shorten {node.Effect} in {Culture.Name} to fit four lines within {EffectWidth} by {EffectHeight}px at {MinEffectSize}px.");
+                    $"Shorten {node.Effect} in {Culture.Name} to fit two lines within {EffectWidth}px at {MinEffectSize}px.");
         }
+    }
+
+    private static string Requirements(int missing)
+    {
+        string? first = null;
+        for (int i = 0; i < Defense.PrintTree.Nodes.Length; i++)
+        {
+            if ((missing & (1 << i)) == 0) continue;
+            string name = T(Defense.PrintTree.Nodes[i].Name);
+            if (first != null) return T("hud.workshop.requires_both", first, name);
+            first = name;
+        }
+        return first == null ? "" : T("hud.workshop.requires", first);
+    }
+
+    private static string WinInk(int total, bool flawless, int edition)
+    {
+        int extra = Defense.PrintTree.WinBonus(edition);
+        int bonus = flawless ? 6 : 3;
+        int killInk = total - bonus - extra;
+        return flawless
+            ? T("hud.workshop.flawless_ink", killInk, bonus, Numerals[edition], extra)
+            : T("hud.workshop.win_ink", killInk, bonus, Numerals[edition], extra);
     }
 
     private void PlateDetails()
     {
-        int index = FocusNode;
-        Plate node = Defense.PrintTree.Nodes[index];
-        bool owned = Owned(index), available = (plates & node.Requires) == node.Requires;
-        bool buy = Defense.PrintTree.CanBuy(plates, index, bank);
-
-        DrawRect(new(953, 100, 279, 459), new Color(Ink, .91f));
-        Cut(953, 100, 953, 559, Brass, 1);
-        float press = reduced ? 0 : Math.Max(stampPulse, 1 - Mathf.Clamp(plateAge / .18f, 0, 1));
-        float size = 1 + press * press * .2f;
-        DrawCircle(new(1093, 160), 39 * size, Rust, true, -1, true);
-        DrawArc(new(1093, 160), 43 * size, -.4f, 5.7f, 40, Gold, 2, true);
-        Engraving(index, 1093, 160, Paper, 2.6f * size);
-        int icon = index < 12 ? index / 4 : 4;
-        Tag(1093, 230, T("hud.workshop.number", T(Tools[icon]).ToUpper(Culture), index + 1), Gold, true, 245);
-        Title(1093, 271, T(node.Name), 40, Pale, true, 240);
-        string effect = T(node.Effect);
-        int fontSize = LargeText ? 20 : 17;
-        while (fontSize > MinEffectSize && !EffectFits(effect, fontSize)) fontSize--;
-        DrawMultilineString(body, new(1093 - EffectWidth / 2, 301), effect, HorizontalAlignment.Center,
-            EffectWidth, fontSize, 4, Paper);
-        // Only timed effects need the game-speed qualification.
-        if (index is 6 or 7 or 8 or 12 or 14 or 15)
-            Text(1093, 376, T("hud.workshop.timing"), 14, Faded, true, max: 258);
-        if (!available)
+        Plate node = Defense.PrintTree.Nodes[FocusNode];
+        int missing = node.Requires & ~plates;
+        bool buy = Defense.PrintTree.CanBuy(plates, FocusNode, bank);
+        bool owned = Owned(FocusNode);
+        bool won = battle.Phase == Stage.Won;
+        Text(230, won ? 546 : 558, T("hud.workshop.earn"), 16, Gold, true, max: 372);
+        if (won)
+            Text(230, 568, WinInk(battle.Reward, battle.Escaped == 0, battle.Edition), 16, Jade, true, max: 372);
+        Text(230, won ? 590 : 582, T("hud.workshop.keep"), 16, Pale, true, body, 372);
+        if (buy)
         {
-            Tag(1093, 402, T("hud.workshop.requires"), Gold, true);
-            int y = 425;
-            for (int i = 0; i < Defense.PrintTree.Nodes.Length; i++)
-            {
-                if ((node.Requires & (1 << i)) == 0) continue;
-                StateMark(1018, y - 5, Owned(i), Owned(i) ? Jade : Paper);
-                Text(1038, y, T(Defense.PrintTree.Nodes[i].Name), 16, Pale, max: 162);
-                y += 23;
-            }
+            Surface(Purchase, 36, primary: true);
+            Text(640, 572, T("hud.workshop.buy", T(node.Name), node.Cost), 21, Ink, true, max: 360);
         }
-        if (buy) Surface(Purchase, 36, primary: true);
-        string action = owned ? "hud.workshop.purchased" : !available ? "hud.workshop.unavailable" :
-            buy ? "hud.workshop.buy" : "hud.workshop.insufficient";
-        if (owned || !available) StateMark(992, 504, owned, Jade);
-        string caption = owned ? T(action) : T("hud.workshop.action", T(action), node.Cost);
-        Text(1093, 510, caption, 17, buy ? Ink : Pale, true, max: owned || !available ? 178 : 214);
+        else
+        {
+            string status = owned ? T("hud.workshop.purchased") : missing != 0 ? T("hud.workshop.unavailable") :
+                T("hud.workshop.insufficient", node.Cost - bank);
+            if (owned || missing != 0) StateMark(472, 564, owned, owned ? Jade : Paper, 1.5f);
+            Text(640, 571, status, 20, owned ? Jade : Warning, true, max: 290);
+        }
+        string detail = missing != 0 ? Requirements(missing) : buy ? T("hud.workshop.balance", bank - node.Cost) :
+            T(node.Name);
+        Text(1050, 558, detail, 16, Pale, true, max: 368);
+        string applies = !owned && missing != 0 && node.Cost > bank ? T("hud.workshop.insufficient", node.Cost - bank)
+            : T(Finished ? "hud.workshop.next" : "hud.workshop.applies");
+        Text(1050, 582, applies, 16, Jade, true, max: 368);
     }
 
     private void Footer()
     {
-        Cut(68, 584, 1225, 584, Edge, 1);
+        Cut(56, 606, 1224, 606, Brass, 1);
+        Diamond(640, 606, 5, Gold);
         if (Cleared > 0)
         {
             Surface(Editions, 10);
-            DrawPolyline([new(305, 627), new(315, 635), new(305, 643)], Gold, 3, true);
+            DrawPolyline([new(301, 642), new(311, 650), new(301, 658)], Gold, 3, true);
         }
-        else StateMark(308, 635, false, Jade);
-        Title(179, 644, T("hud.edition.title", Numerals[NextEdition]), 32, Pale, true, 194);
+        else StateMark(305, 650, false, Jade);
+        Tag(179, 640, T("hud.edition.difficulty"), Gold, true, 190);
+        Title(179, 668, T("hud.edition.title", Numerals[NextEdition]), 30, Pale, true, 194);
         string edition = NextEdition == 1 ? T("hud.edition.standard")
             : T("hud.edition.bonuses", Defense.PrintTree.HealthBonus(NextEdition), Defense.PrintTree.WinBonus(NextEdition));
         string status = Cleared == 0 ? T("hud.edition.unlock") :
             Cleared == Defense.PrintTree.MaxEdition ? T("hud.edition.complete") :
             T("hud.edition.status", Numerals[Cleared], Numerals[Cleared + 1]);
-        Text(365, 631, edition, 18, Pale, max: 566);
-        Text(365, 655, notice.Length > 0 ? notice : status, 15, Jade, max: 570);
-        if (Hints && nav != 0) Text(640, 694, T("hud.workshop.controls"), 14, Faded, true, max: 650);
+        Text(359, 643, edition, 18, Pale, max: 566);
+        Text(359, 667, notice.Length > 0 ? notice : status, 15, Jade, max: 570);
+        if (Hints) Text(640, 705, T("hud.workshop.controls"), 14, Faded, true, max: 670);
+        if (FocusNode / 4 != 0) Text(1091, 705, T("hud.workshop.timing"), 14, Faded, true, max: 282);
         bool canBuy = Defense.PrintTree.CanBuy(plates, FocusNode, bank);
         Surface(ReturnButton, Finished ? 8 : 9, primary: !canBuy);
-        Text(987, 642, T(Finished ? "hud.workshop.new_siege" : "hud.workshop.return"), 20, canBuy ? Pale : Ink, max: 168);
-        Key(1166, 625, Finished ? "R" : "B", 31);
+        Text(987, 656, T(Finished ? "hud.workshop.new_siege" : "hud.workshop.return"), 20, canBuy ? Pale : Ink, max: 168);
+        Key(1166, 638, Finished ? "R" : "B", 31);
     }
 }

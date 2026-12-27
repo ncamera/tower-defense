@@ -82,9 +82,9 @@ public partial class SiegeHud
 
     private void Key(float x, float y, string key, int w = 23)
     {
-        DrawRect(new(x, y, w, 22), Ink);
-        DrawRect(new(x, y, w, 22), HighContrast ? Pale : Edge, false);
-        Cut(x + 2, y + 20, x + w - 2, y + 20, Edge, 1);
+        DrawColoredPolygon(Bevel(new(x, y, w, 23), 3), Ink);
+        Frame(new(x + 1, y + 1, w - 2, 21), Faded, 1, 3);
+        Cut(x + 4, y + 20, x + w - 4, y + 20, Edge, 1);
         Text(x + w / 2, y + 16, key, 13, Pale, true, bold, max: w - 6);
     }
 
@@ -136,76 +136,27 @@ public partial class SiegeHud
 
     private void Coin(float x, float y, float r)
     {
-        DrawCircle(new(x + 1, y + 1), r + 1, Ink, true, -1, true);
+        DrawCircle(new(x, y + 1), r + 1, Rust, true, -1, true);
         DrawCircle(new(x, y), r, Gold, true, -1, true);
+        DrawArc(new(x, y), r - 1, -3, -1, 12, Pale, 1.5f, true);
+        DrawArc(new(x, y), r - 2, 0, 1.7f, 12, Brass, 1.5f, true);
         Diamond(x, y, r * .68f, Rust);
     }
 
-    private void Eye(float x, float y, Color light, Color rays, float size)
+    private void PressEmblem(Vector2 center, Color color, float kick)
     {
-        DrawSetTransform(new(x, y), 0, new(size, size));
-        for (int i = 0; i < 22; i++)
+        DrawSetTransform(center, -.1f);
+        for (int i = 0; i < 8; i++)
         {
-            Vector2 axis = Vector2.FromAngle(i * Mathf.Tau / 22);
-            Vector2 side = axis.Orthogonal() * 2.1f;
-            DrawColoredPolygon([axis * 14 + side, axis * (i % 2 == 0 ? 28 : 23), axis * 14 - side], rays);
+            Vector2 axis = Vector2.FromAngle((i + kick) * Mathf.Tau / 8);
+            Vector2 side = axis.Orthogonal();
+            DrawColoredPolygon([axis * 2, axis * 20 - side * 4, axis * 18 + side * 8, axis * 8 + side * 5],
+                i % 2 == 0 ? color : Gold);
+            Cut(axis.X * 9, axis.Y * 9, axis.X * 18, axis.Y * 18, Brass, 1);
         }
-        DrawCircle(Vector2.Zero, 16, rays, true, -1, true);
-        DrawColoredPolygon([new(-17, 0), new(-8, -7), new(1, -10), new(8, -8), new(17, 0),
-            new(9, 6), new(0, 9), new(-9, 6)], light);
-        DrawCircle(Vector2.Zero, 7, Ink, true, -1, true);
-        DrawCircle(new(-2, -3), 2.4f, Pale, true, -1, true);
-        DrawSetTransform(Vector2.Zero);
-    }
-
-    private void Emblem(int i, float x, float y, Color color, Color spot, Color paper, float scale, float kick = 0)
-    {
-        if (i == 4) { Eye(x, y, color, spot, scale * .82f); return; }
-        DrawSetTransform(new(x, y), -.1f + (i == 0 ? kick * .22f : 0), new(scale, scale));
-        switch (i)
-        {
-            case 0:
-                DrawColoredPolygon([new(-18, -17), new(14, -19), new(15, 11), new(-16, 13)], color);
-                Cut(-14, 16, 17, 14, spot, 4);
-                for (int line = -1; line <= 1; line++)
-                    Cut(17, line * 7 - 4, 23, line * 10 - 5, spot);
-                Cut(-2, -13, -1, 8, paper, 6);
-                Cut(-12, -12, 9, -13, paper, 4);
-                Cut(-8, 7, 5, 7, paper, 3);
-                break;
-            case 1:
-                for (int sign = -1; sign <= 1; sign += 2)
-                {
-                    DrawSetTransform(new(x, y), -.1f + sign * kick * .44f, new(scale, scale));
-                    DrawCircle(new(-10 * sign, 12), 6, color, false, 4, true);
-                    DrawColoredPolygon([new(-9 * sign, 8), new(17 * sign, -22),
-                        new(11 * sign, -6), new(-5 * sign, 9)], color);
-                }
-                DrawCircle(Vector2.Zero, 3.5f, spot);
-                break;
-            case 2:
-                for (int j = -1; j <= 1; j++)
-                {
-                    int a = j * 12, b = j == 0 ? -11 : -3;
-                    DrawRect(new(a - 5, b + 6, 10, 10 - b), color);
-                    Cut(a - 2, b + 6, a - 2, b + 12, spot, 3);
-                    DrawColoredPolygon([new(a - 5, b), new(a + 2 + kick * j * 3, b - 12 - kick * 4), new(a + 5, b),
-                        new(a + 1, b + 4), new(a - 3, b + 3)], spot);
-                }
-                Cut(-20, 16, 19, 16, color, 4);
-                break;
-            case 3:
-                for (int j = 0; j < 8; j++)
-                {
-                    Vector2 axis = Vector2.FromAngle((j + kick) * Mathf.Tau / 8);
-                    Vector2 side = axis.Orthogonal();
-                    DrawColoredPolygon([axis * 2, axis * 20 - side * 4, axis * 18 + side * 8, axis * 8 + side * 5],
-                        j % 2 == 0 ? color : spot);
-                }
-                DrawCircle(Vector2.Zero, 6, paper);
-                Diamond(0, 0, 4, color);
-                break;
-        }
+        DrawCircle(Vector2.Zero, 7, Rust, true, -1, true);
+        DrawCircle(Vector2.Zero, 6, Gold, false, 1.5f, true);
+        Diamond(0, 0, 4, color);
         DrawSetTransform(Vector2.Zero);
     }
 }

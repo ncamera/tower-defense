@@ -3,327 +3,324 @@ using Defense;
 using Godot;
 using static Godot.Vector3;
 
-// A single static print block. All scenery is built once, including the little
-// reflected cuts under the piers. The water and the two warning lamps are separate.
+// One static mesh for the crossing, including the open tracery below the deck.
 internal sealed class BreachLandscape
 {
     private readonly BreachMesh m = new();
-    private readonly Random random = new(404);
-    private float R(float low, float high) => Mathf.Lerp(low, high, random.NextSingle());
-    private const string Ink = "10272a", Slate = "26464a", Gold = "cd904e", Red = "b84629";
-    private const float Water = -1.41f;
+    private const string Ink = "141925", Slate = "314051", Gold = "dca55c", Brass = "996037";
+    private const string Velvet = "702339", Coral = "d45644";
     public static readonly Vector3 Mask = new(-14.55f, .46f, Siege.Center(-13));
 
     public ArrayMesh Bake()
     {
         Causeway();
-        Banks();
+        Arcade();
         Owl();
         Keep();
         WatchLine();
         return m.Bake();
     }
 
+    private static Vector3 Edge(float x, int side, float margin, float y) =>
+        new(x, y, Siege.Center(x) + side * (Siege.Width(x) + margin));
+
     private void Causeway()
     {
-        // The two gold seams trace the exact simulation envelope, including its pinch.
-        static Vector3 Edge(float x, float offset, float y) => new(x, y, Siege.Center(x) + offset);
+        var random = new Random(404);
         for (int i = 0; i < 128; i++)
         {
             float x = -13.5f + .2f * i, end = x + .2f;
-            float w = Siege.Width(x), next = Siege.Width(end);
-            m.Quad(Edge(x,-w,.04f), Edge(end,-next,.04f), Edge(end,next,.04f), Edge(x,w,.04f), "ebd3a5");
+            m.Quad(Edge(x,-1,0,.04f), Edge(end,-1,0,.04f), Edge(end,1,0,.04f), Edge(x,1,0,.04f), "f3dcb2");
             for (int side = -1; side <= 1; side += 2)
             {
-                Vector3 Rail(float at, float dx, float y) => Edge(at,side * (Siege.Width(at) + dx),y);
+                Vector3 Rail(float margin, float y) => Edge(x,side,margin,y);
                 void Band(float a, float ay, float b, float by, string color) =>
-                    m.Quad(Rail(x,a,ay), Rail(end,a,ay), Rail(end,b,by), Rail(x,b,by), color);
-                Band(-.03f,.046f,.10f,.09f, "b98048");
-                Band(.10f,.09f,.30f,.085f, "654431");
-                Band(.30f,.085f,.33f,-.25f, "793928");
-                Band(.33f,-.25f,.37f,-.42f, Ink);
-                Band(.15f,.095f,.21f,.098f, Gold);
-                Band(-.245f,.047f,-.212f,.047f, "c59c66");
+                    m.Quad(Rail(a,ay), Edge(end,side,a,ay), Edge(end,side,b,by), Rail(b,by), color);
+
+                // Gilt seams follow the playable envelope even through the pinch.
+                Band(-.245f,.045f,-.205f,.045f,"ba804c");
+                Band(-.198f,.048f,-.133f,.048f,"ffedc1");
+                Band(-.065f,.046f,.045f,.08f,Brass);
+                Band(.045f,.08f,.115f,.115f,Gold);
+                Band(.115f,.115f,.30f,.115f,Ink);
+                Band(.30f,.115f,.35f,.065f,Gold);
+                Band(.35f,.065f,.34f,-.17f,Velvet);
+                Band(.34f,-.17f,.40f,-.24f,Brass);
+                Band(.40f,-.24f,.25f,-.55f,Ink);
+                Band(.25f,-.55f,.20f,-.60f,Brass);
                 if (i % 5 == 0)
                 {
-                    var q = Rail(x,.18f,.08f);
-                    m.Spire(new(q.X,Water,q.Z),.125f,.098f,1.73f, "5c3928", 6);
-                    m.Spire(q+Up*.235f,.116f,.08f,.078f,Gold,6);
-                    m.Cut(Rail(x,-.28f,.05f),Edge(x,0,.05f),.032f,"cead7e");
+                    // Emboss paired leaves and a spine into the paper margin.
+                    var inset = Rail(-.22f,.055f);
+                    var stem = Forward * (side * (.24f + .17f * (Siege.Width(x)-1.25f)));
+                    m.Cut(inset,inset+stem,.122f,"bb8253");
+                    m.Cut(inset+Up*.004f,inset+stem*.88f+Up*.004f,.055f,"ffefca");
+                    foreach (int dir in new[] { -1,1 })
+                    {
+                        float tip = x + .38f*dir;
+                        if (tip < -13.5f || tip > 12) continue;
+                        var leaf = Edge(tip,side,-.31f,.055f);
+                        m.Cut(inset + stem*.33f,leaf,.101f,"cf9a60");
+                        m.Cut(inset + stem*.54f,leaf + stem*.23f,.071f,"e0b173");
+                    }
+                    m.Spire(Rail(.215f,.10f),.11f,.06f,.13f,Brass,6);
+                    m.Spire(Rail(.215f,.23f),.073f,0,.081f,Gold,6);
                 }
                 if ((i % 15 == 3 && x < 6) || i == 122)
                 {
-                    var lamp = Rail(x,.18f,.36f);
-                    m.Spire(lamp- Up*.45f,.091f,.085f,.45f,Ink,6);
-                    m.Spire(lamp,.145f,.15f,.40f,"+ffca60",6);
-                    m.Spire(lamp+Up*.4f,.163f,.10f,.05f,Gold,6);
-                    m.Disc(lamp+Up*.458f,.089f,"+ffdda1",6);
+                    var lamp = Rail(.18f,.36f);
+                    m.Spire(lamp- Up*.31f,.091f,.085f,.31f,Ink,6);
+                    m.Spire(lamp,.14f,.17f,.36f,"+ffbf65",6);
+                    m.Spire(lamp+Up*.36f,.21f,.053f,.12f,Ink,6);
+                    m.Disc(lamp+Up*.485f,.066f,"+ffdda1",6);
                 }
-                var fiber = Edge(x,R(.22f,.91f)*w*side,.052f);
-                m.Cut(fiber,fiber + new Vector3(R(.12f,.59f),0,R(-.08f,.09f)),R(.018f,.05f),"d7bb8d");
+                var fiber = Rail(-Siege.Width(x) * random.NextSingle() * .83f - .16f,.052f);
+                m.Cut(fiber, fiber + Right * (.14f + .39f * random.NextSingle()), .032f,"dfc296");
+            }
+        }
+        foreach (int side in new[] { -1,1 })
+        {
+            // The two illuminated corners open like the feathers on the mask.
+            var root = Edge(-13.3f,side,-.25f,.063f);
+            for (int i = 0; i < 5; i++)
+            {
+                var tip = Edge(-13.12f+i*.28f,side,-1.73f+i*.23f,.063f);
+                m.Cut(root,tip,.19f,"c08952");
+                m.Cut(root+Up*.004f,tip+Up*.004f,.093f,"ffe7ab");
             }
         }
         for (int x = -10; x <= 10; x += 4)
         {
-            var p = Edge(x,0,.053f);
-            for (int side = -1; side <= 1; side += 2)
+            var p = new Vector3(x,.053f,Siege.Center(x));
+            foreach (int side in new[] { -1, 1 })
             {
-                m.Cut(p + Right*.24f,p + new Vector3(-.20f,0,.26f*side),.105f,"bd8952");
+                m.Cut(p + Right*.24f,p + new Vector3(-.2f,0,.26f*side),.105f,"bd8952");
                 m.Cut(p,p + new Vector3(-.38f,0,.22f*side),.065f,"bd8952");
             }
         }
+    }
+
+    private void Arcade()
+    {
         foreach (var pad in Siege.Pads)
         {
             var p = new Vector3(pad.X,0,pad.Y);
-            var bank = p + Back * (Mathf.Sign(pad.Y) * -1.1f);
-            m.Box(bank + Down*.13f,new(1.18f,.18f,.68f),Slate);
-            // Irregular slivers of reflected wood soften the edge of each pier.
-            for (int j=0;j<7;j++)
+            var neck = p + Forward * Mathf.Sign(pad.Y) * 1.03f;
+            m.Box(neck + Down*.27f,new(1.16f,.47f,.86f),Ink);
+            m.Spire(p + Down*1.64f,.26f,.67f,1.11f,Slate,10);
+            m.Spire(p + Down*.56f,.65f,1.07f,.34f,Ink,10);
+            m.Spire(p + Down*.23f,1.07f,1.02f,.092f,Gold,10);
+            m.Spire(p + Down*.14f,1.02f,.99f,.123f,Velvet,10);
+            m.Ring(1.01f,.072f,-.012f,Gold,10,p);
+            // Empty sockets close at night, leaving a flush engraved rosette.
+            m.Disc(p - Up*.011f,.86f,Ink,20);
+            m.Ring(.77f,.04f,-.009f,Brass,20,p);
+            for (int j = 0; j < 10; j++)
             {
-                var reflection = new Vector3(p.X+R(-.22f,.22f),Water+.014f,p.Z+.92f+j*.09f);
-                float width = R(.13f,.56f);
-                m.Cut(reflection+Left*width,reflection+Right*width,.055f,"40625b");
+                var d = Right.Rotated(Down, j*Mathf.Tau/10);
+                m.Cut(p + d*.18f - Up*.008f,p + d*.66f - Up*.008f,.174f,"845340");
+                m.Cut(p + d*.99f - Up*.22f,p + d*.28f - Up*1.69f,.135f,Brass,.04f);
             }
-            m.Spire(p + Down*1.54f,.77f,.72f,1.36f,Ink,10);
-            m.Spire(p + Down*.26f,1f,1.03f,.24f,"674630",10);
-            m.Disc(p + Down*.012f,.966f,Slate,10);
-            m.Ring(.985f,.045f,-.007f,"92704a",10,p);
-            for (int j = 0; j < 5; j++)
-            {
-                var d = Right.Rotated(Down, (j+.5f)*Mathf.Tau/5);
-                m.Spire(p + d*.89f + Down*1.45f,.101f,.09f,1.24f,"5d4032",6);
-            }
+            Pier(p);
         }
-    }
-
-    // Irregular stepped shore, shaded stone facets and broken foam lines.
-    private void Rock(float x, float z, float radius, float y, float depth = 1)
-    {
-        var center = new Vector3(x,y,z);
-        float offset = R(0,6);
-        Vector3 Edge(int j) => new Vector3(Mathf.Cos(offset+j*Mathf.Tau/8),0,depth*Mathf.Sin(offset+j*Mathf.Tau/8))
-            * radius * R(.84f,1.12f);
-        var first = Edge(0);
-        var a = first;
-        for (int j = 1; j <= 8; j++)
+        // The near arcade opens toward the gorge. Its apex follows the paper,
+        // while the feet spring from the sockets projecting beyond the deck.
+        for (int i = 0; i < 6; i++)
         {
-            var b = j == 8 ? first : Edge(j);
-            var baseA = new Vector3(x,Water-.09f,z) + a;
-            var baseB = new Vector3(x,Water-.09f,z) + b;
-            var topA = center + a*.72f;
-            var topB = center + b*.72f;
-            m.Quad(baseA,baseB,topB,topA,j%3 == 0 ? "2f5554" : "1b383a");
-            m.Face(topA,topB,center + Up*radius*.083f,j%3 == 0 ? "42665b" : "355951");
-            if (b.Z>0)
-                m.Cut(baseA+Up*.105f+a*.15f,baseB+Up*.105f+b*.15f,.092f,"87afa0");
-            a = b;
-        }
-    }
-
-    private void Tree(float x, float z, float h, bool maple = false)
-    {
-        var root = new Vector3(x,-.36f,z);
-        m.Spire(root,.14f,.041f,h,"342e27",5);
-        int layers = maple ? 3 : 5;
-        float angle = R(0,6);
-        for (int j = 0; j < layers; j++)
-        {
-            var p = root + Up * (h*(.36f + .64f*j/layers));
-            float r = h * (.345f-.041f*j);
-            int count = maple ? 5 : 3;
-            for (int i = 0; i < count; i++)
+            float mid = -11.25f + i * 4.5f;
+            var peak = Edge(mid,1,.37f,-.46f);
+            foreach (int side in new[] { -1,1 })
             {
-                angle += 2.4f;
-                var d = Right.Rotated(Down,angle);
-                var twig = p+d*r*R(.44f,1.21f) + Up*R(-.04f,.19f);
-                m.Cut(p- Up*.13f,twig,.11f,"503829",.035f);
-                string shade = maple ? "791f1d" : "0a2225";
-                string lit = maple ? i%2 == 0 ? "ba3822" : "e36628" : j%2==0 ? "24514a" : "32645b";
-                float spread = R(.55f,.94f)*r;
-                m.Spire(twig- Up*.07f,spread,spread*.52f,.18f,shade,6,angle);
-                m.Spire(twig,spread*.89f,0,spread*(maple ? .49f : .92f),lit,6,angle);
-                for (int k = 0; k < 5; k++)
+                float x = mid + side*2.25f;
+                var post = x > 12 ? GateTower(1) : Edge(x,1,1.35f,0);
+                if (x < -12)
                 {
-                    var axis = d.Rotated(Up,k*1.27f);
-                    var tip = twig + axis*spread*R(1,1.42f);
-                    m.Cut(twig+Up*(spread*.50f),tip,spread*.58f,k%3==0 ? shade : lit);
+                    Pier(post);
+                    m.Spire(post - Up*1.52f,.33f,.54f,1.48f,Ink);
+                    m.Box(post + Forward*.69f - Up*.18f,new(.75f,.38f,1.68f),Slate);
+                    m.Box(post + Forward*.68f + Up*.024f,new(.47f,.05f,1.46f),Velvet);
+                    foreach (int dir in new[] { -1,1 })
+                        m.Box(post + Forward*.65f + Right*(.32f*dir) + Up*.049f,new(.077f,.082f,1.41f),Gold);
+                    m.Spire(post - Up*.14f,.55f,.48f,.16f,Brass);
+                    m.Spire(post + Up*.02f,.47f,.41f,.12f,Ink);
+                    m.Spire(post + Up*.14f,.34f,.27f,.44f,"+ffae53");
+                    m.Spire(post + Up*.58f,.43f,.084f,.31f,Slate);
+                    m.Spire(post + Up*.89f,.085f,0,.29f,Gold);
                 }
+                HalfArch(peak, post);
             }
+            m.Spire(peak - Up*.48f,.048f,.18f,.47f,Gold,6);
+            m.Spire(peak - Up*.88f,.16f,.052f,.4f,Coral,6);
+            m.Spire(peak - Up*.99f,.042f,.078f,.12f,Gold,6);
         }
     }
 
-    private void Banks()
+    private void Pier(Vector3 p)
     {
-        // Front banks climb into the frame. Leave wide stretches of open river.
-        void Isle(float x,float z,float r,float height,bool maple = false)
-        {
-            Rock(x,z,r,-.30f);
-            for (int i=0; i<7; i++)
-            {
-                float angle = i * 2.4f;
-                Rock(x+Mathf.Cos(angle)*r,z+Mathf.Sin(angle)*r,R(.29f,.77f),R(-1.18f,-.55f));
-            }
-            Tree(x,z,height,maple);
-            if (r>1.5f) Tree(x+r*.57f,z+.2f,height*.71f);
-        }
-        Isle(-15,-6.6f,3.1f,3.6f);
-        Isle(-12.6f,-5.3f,1.53f,2.31f,true);
-        Isle(-6.1f,-7.78f,1.98f,2.6f);
-        Isle(-4.6f,-7.6f,1.31f,1.5f,true);
-        Isle(1.85f,-7.42f,1.68f,2.45f);
-        Isle(10.9f,-8.4f,1.6f,2.66f);
-        Isle(14.2f,-6.37f,2.25f,3.6f,true);
-        Isle(-15,7.09f,2.55f,3.28f);
-        Isle(-12.36f,7.34f,1.64f,2.3f,true);
-        Isle(-6.53f,9.05f,1.97f,2.3f);
-        Isle(-2.67f,7.86f,1.89f,3.39f);
-        Isle(-1.1f,8.51f,1.39f,2.61f,true);
-        Isle(2.36f,8.89f,1.6f,2.59f);
-        Isle(8.45f,9.42f,1.82f,3.1f);
-        Isle(12.2f,7.43f,1.89f,2.23f,true);
-        Isle(15.4f,7.25f,2.08f,3.99f);
-        // Wind on the river pushes the oldest pines toward the crossing.
-        Pine(new(-11.73f,-.19f,-5.33f),2.48f,1);
-        Pine(new(-5.93f,-.18f,-7.74f),2.72f,1);
-        Pine(new(1.9f,-.07f,-7.42f),2.77f,-1);
-        Pine(new(11.27f,-.15f,-7.23f),2.56f,-1);
-        Pine(new(-13.49f,-.12f,7.25f),3.67f,1);
-        // Leave enough room above the near bank for the rider at full south travel.
-        Pine(new(-2.9f,-.07f,8.17f),2.56f,1);
-        Pine(new(8.9f,-.16f,8.62f),2.95f,-1);
-        Pine(new(14.55f,-.24f,7.45f),3.53f,-1);
-        for (int i = 0; i < 65; i++)
-        {
-            float x = R(-16,16);
-            float z = (i%2 == 0 ? -1 : 1) * R(4.2f,8.7f);
-            if (Mathf.Abs(z-Siege.Center(x)) < Siege.Width(x)+2.51f) continue;
-            Rock(x,z,R(.08f,.37f),R(-1.38f,-1.12f));
-        }
+        m.Spire(p - Up*5,.034f,.31f,3.57f,Ink,8);
+        m.Spire(p - Up*1.73f,.28f,.44f,.19f,Brass,8);
+        m.Spire(p - Up*1.54f,.45f,.36f,.16f,Ink,8);
+        m.Spire(p - Up*2.62f,.24f,.24f,.11f,Brass,8);
+        m.Cut(p + new Vector3(.01f,-1.62f,.36f),p + new Vector3(.01f,-4.86f,.068f),.11f,Brass);
     }
 
-    private void Pine(Vector3 root,float height, int sign)
+    private void HalfArch(Vector3 peak, Vector3 post)
     {
-        // Bent trunks and horizontally spread, comb-cut needle clusters.
-        var drift = new Vector3(sign*.33f,.68f,root.Z>0 ? -.48f : .18f)*height;
-        var joint = root + drift*.52f + Left*(sign*.32f);
-        var crown = joint + drift*.48f + Right*(sign*.32f);
-        m.Cut(root,joint,.29f,"142626",.17f);
-        m.Cut(joint,crown,.19f,"193632",.07f);
-        m.Cut(joint+Up*.021f,crown+Up*.021f,.043f,"b78150");
-        for (int i=0;i<5;i++)
+        // Sweep a stepped moulding around a quadratic lancet. Width flares
+        // toward the vertical spring so it reads from the elevated camera.
+        var elbow = post - Up*1.32f;
+        var foot = post - Up*3.2f;
+        Vector3 Rib(float t, float offset, float depth)
         {
-            var start = joint.Lerp(crown,i*.25f);
-            var p = start + Right*(sign*(i%2==0 ? 1 : -1)*(4-i)*.22f) + Up*.11f;
-            m.Cut(start,p+Right*.12f,.09f,"182828",.023f);
-            float r = (1.0f-i*.11f)*height*.27f;
-            for(int j=0;j<19;j++)
-            {
-                float u = (j-9)/9f;
-                var tip = p + new Vector3(u*r,R(.12f,.33f),-.56f*r*(1-u*u)+R(-.12f,.06f));
-                m.Cut(p+Back*.12f,tip,.236f,"0b2523");
-                m.Cut(p+Up*.12f,tip+Up*.082f,.174f,j%2==0 ? "285952" : "396b5b");
-                if (j%3==0) m.Cut(p+Up*.15f,tip+Up*.09f,.032f,"83a17b");
-            }
+            var a = peak.Lerp(elbow,t);
+            var b = elbow.Lerp(foot,t);
+            var normal = new Vector3((b.Y-a.Y) * Mathf.Sign(post.X-peak.X), -Mathf.Abs(b.X-a.X), 0).Normalized();
+            return a.Lerp(b,t) + normal * offset + Back * depth;
+        }
+        for (int j = 0; j < 12; j++)
+        {
+            float u = j/12f, v = (j+1)/12f;
+            void Step(float a,float z,float b,float w,string color) =>
+                m.Quad(Rib(u,a,z),Rib(v,a,z),Rib(v,b,w),Rib(u,b,w),color);
+            Step(-.25f,0,-.16f,.16f,Slate);
+            Step(-.16f,.16f,.10f,.16f,Ink);
+            Step(.10f,.16f,.16f,.19f,Gold);
+            Step(.16f,.19f,.22f,.04f,Brass);
+            Step(-.44f,.10f,-.375f,.10f,Brass);
+            if (j % 3 == 1)
+                Step(-.39f,.10f,-.23f,.08f,Gold);
         }
     }
 
     private void Owl()
     {
         var p = Mask;
-        Rock(p.X,p.Z,2.27f,-.08f,1.5f);
-        m.Spire(p + Down*.58f,1.77f,1.34f,.74f,Ink,12);
-        m.Disc(p+Up*.17f,1.4f,"0c191d",24);
-        m.Ring(1.34f,.05f,.18f,Red,24,p);
-        // Paired cuts crown the breach. Each amber eye rides the same blinking mesh.
+        m.Spire(p - Up*4.85f,.21f,1.55f,4.30f,Ink,12);
+        m.Spire(p - Up*.58f,1.77f,1.34f,.74f,Velvet,12);
         foreach (int sign in new[] { -1,1 })
         {
-            Vector3 V(float x,float z,float y) => p+new Vector3(x*sign,y,z);
-            m.Face(V(0,-1.33f,.21f),V(1.34f,-1.86f,.43f),V(.83f,.61f,.22f),Ink);
-            m.Face(V(1.33f,-1.63f,.49f),V(.91f,-.52f,.25f),V(0,-.02f,.24f),"385453");
-            m.Cut(V(.05f,-.13f,.29f),V(1.31f,-1.74f,.56f),.24f,"779077");
-            m.Cut(V(.17f,.57f,.26f),V(1.18f,-.03f,.24f),.17f,"304b4b");
-            for (int i=0; i<8; i++)
+            // Layer the folded flight feathers behind the separate blinking eyes.
+            for (int i = 0; i < 8; i++)
             {
-                var a = p + new Vector3(.75f-i*.24f,0,sign*1.12f);
-                var b = p + new Vector3(1.45f-i*.30f,.25f,sign*(2.14f+Mathf.Sin(i*.34f)*1.1f));
-                m.Cut(a,b,.74f,i%2==0 ? Slate : Ink);
-                m.Cut(a+Up*.038f,b+Up*.038f,.064f,"576656");
-                m.Cut(a+Up*.01f,b+Up*.012f-Right*.25f,.042f,Red);
+                var root = p + new Vector3(1.03f-i*.32f,-.42f,sign*.79f);
+                var tip = p + new Vector3(1.61f-i*.39f,.14f-i*.025f,sign*(2.58f+i*.23f));
+                var spine = root.Lerp(tip,.53f) + Up*.29f;
+                var left = spine-Right*.29f-Up*.12f;
+                var right = spine+Right*.29f-Up*.12f;
+                m.Quad(root-Right*.44f,left,spine,root,Slate);
+                m.Quad(root,spine,right,root+Right*.44f,Ink);
+                m.Face(left,tip,spine,i%2 == 0 ? Slate : Velvet);
+                m.Face(spine,tip,right,Ink);
+                m.Cut(root+Up*.04f,spine+Up*.018f,.13f,Brass,.045f);
+                m.Cut(spine+Up*.018f,tip,.052f,Gold);
+                m.Face(left,tip,spine.Lerp(left,.55f)+Up*.018f,Coral);
             }
-            m.Face(V(0,.24f,.54f),V(.19f,.13f,.23f),V(0,.88f,.26f),sign==1 ? Gold : "925129");
+            Vector3 V(float x,float z,float y) => p+new Vector3(x*sign,y,z);
+            m.Face(V(0,-1.2f,.21f),V(1.37f,-1.98f,.64f),V(.94f,.43f,.23f),Slate);
+            m.Cut(V(.05f,-.1f,.29f),V(1.37f,-1.98f,.66f),.27f,Gold);
+            m.Cut(V(.17f,.57f,.26f),V(1.18f,-.03f,.24f),.17f,Brass);
+            m.Face(V(0,.24f,.54f),V(.19f,.13f,.23f),V(0,.88f,.26f),sign==1 ? Gold : Brass);
         }
+        m.Disc(p+Up*.17f,1.4f,Ink,24);
+        m.Ring(1.34f,.065f,.18f,Gold,24,p);
+        m.Ring(1.21f,.04f,.19f,Coral,24,p);
+        m.Spire(p+Forward*.91f+Up*.19f,.24f,0,.41f,Coral,4);
     }
 
-    // Swept corners, tiled ribs and lit screens. Each roof panel follows a
-    // shallow quadratic curve, cut into horizontal strips like a folded print.
-    private void Tier(Vector3 foot, float radius, float height)
+    private void Belfry(Vector3 foot, float size)
     {
-        var roof = foot + Up*height;
-        m.Box(foot+Up*(height*.5f),new(radius*1.37f,height,radius*1.31f),"562b21");
-        foreach (int side in new[] { -1,1 })
+        var roof = foot + Up*(1.65f*size);
+        m.Spire(foot,.97f*size,.86f*size,1.65f*size,Ink,8);
+        m.Spire(foot,.99f*size,.99f*size,.16f*size,Brass,8);
+        m.Spire(roof - Up*(.22f*size),.95f*size,1.19f*size,.18f*size,Velvet,8);
+        for (int i = 0; i < 8; i++)
         {
-            for (int j = -3; j <= 3; j++)
+            var d = Right.Rotated(Down,i*Mathf.Tau/8);
+            var e = Right.Rotated(Down,(i+1)*Mathf.Tau/8);
+            var axis = (e+d).Normalized();
+            var cross = (e-d).Normalized();
+            Vector3 Pane(float x,float h) => foot + (axis*(.93f-.06f*h)+cross*x+Up*h)*size;
+            m.Quad(Pane(-.20f,.24f),Pane(.20f,.24f),Pane(.20f,1),Pane(-.20f,1),"+ffbc62");
+            m.Face(Pane(-.20f,1),Pane(.20f,1),Pane(0,1.38f),"+ffe89a");
+            m.Cut(Pane(0,.22f)+axis*.015f,Pane(0,1.04f)+axis*.015f,.047f,Brass,.036f);
+            m.Spire(foot+d*(.91f*size),.093f*size,.064f*size,1.77f*size,Gold,5);
+
+            // Concave slate roof facets rise to a long needle, with gilded hips.
+            Vector3 Tile(Vector3 dir, float t) =>
+                roof + (dir * (1.3f*(1-t)*(1-t)+.055f) + Up*(2.19f*t)) * size;
+            m.Quad(Tile(d,0),Tile(e,0),Tile(e,0)-Up*.112f,Tile(d,0)-Up*.112f,Gold);
+            for (int j = 0; j < 6; j++)
             {
-                float t = radius*j*.174f;
-                float pane = radius*.135f;
-                string glow = j%2 == 0 ? "+ffd37b" : "+eba348";
-                m.Box(foot+new Vector3(t,height*.51f,radius*.66f*side),new(pane,height*.73f,.04f),glow);
-                m.Box(foot+new Vector3(radius*.69f*side,height*.51f,t),new(.04f,height*.73f,pane),glow);
-            }
-            m.Box(foot+new Vector3(0,.092f,radius*.72f*side),new(radius*1.6f,.13f,.11f),Red);
-            m.Box(foot+new Vector3(radius*.72f*side,.092f,0),new(.11f,.13f,radius*1.6f),Red);
-        }
-        for (int side=0; side<4; side++)
-        {
-            var d = Right.Rotated(Down,side*Mathf.Pi*.5f);
-            Vector3 Tile(float u, float v) => roof + (d + d.Cross(Up)*u)*radius*(1-v*.77f)
-                + Up*(radius*(.48f*v*v+.16f*u*u*(1-v)));
-            for (int i=-6; i<6; i++)
-            {
-                float u = i/6f, end = (i+1)/6f;
-                var a = Tile(u,0);
-                var b = Tile(end,0);
-                m.Quad(a,b,b- Up*.10f,a-Up*.10f,Gold);
-                for(int k=0;k<3;k++)
+                float a = j/6f, b = (j+1)/6f;
+                m.Quad(Tile(d,a),Tile(e,a),Tile(e,b),Tile(d,b),i%2==0 ? Slate : Ink);
+                m.Cut(Tile(d,a)+Up*.014f,Tile(d,b)+Up*.014f,.057f,Gold,.045f);
+                if (j == 0 || j == 2)
                 {
-                    float t=k/3f, next=(k+1)/3f;
-                    m.Quad(Tile(u,t),Tile(end,t),Tile(end,next),Tile(u,next),side%2 == 0 ? "254042" : "152f33");
-                    m.Cut(Tile(u,t)+Up*.013f,Tile(u,next)+Up*.013f,i==-6 ? .07f : .031f,
-                        i==-6 ? Gold : "54706b",.021f);
+                    var ridge = Tile(d,b).Lerp(Tile(e,b),.5f) + Up*.021f;
+                    m.Cut(Tile(d,a)+Up*.02f,ridge,.053f,Brass,.042f);
+                    m.Cut(Tile(e,a)+Up*.02f,ridge,.053f,Brass,.042f);
+                    m.Cut(Tile(d,a).Lerp(Tile(e,a),.5f)+Up*.02f,ridge,.10f,Gold);
                 }
             }
-            var corner = Tile(-1,0);
-            m.Spire(corner,.061f,0,.26f,Gold,5);
+            m.Spire(Tile(d,0),.072f*size,0,.43f*size,Gold,5);
         }
-        m.Box(roof+Up*(radius*.48f),new(radius*.49f,.12f,radius*.49f),Ink);
+        var peak = roof+Up*(2.17f*size);
+        m.Spire(peak,.144f*size,0,.69f*size,Gold,8);
+        m.Spire(peak,.16f*size,.12f*size,.14f*size,Coral,8);
     }
+
+    private static readonly Vector3 Gate = new(13.91f,0,Siege.Center(12));
+    private static Vector3 GateTower(int side) => Gate + Back*(3.69f*side) + Right*.12f;
 
     private void Keep()
     {
-        Rock(15,.45f,3.64f,-.15f,1.78f);
-        var gate = new Vector3(13.91f,0,Siege.Center(12));
-        m.Box(gate+Right*.85f,new(5.4f,.36f,8.67f),Slate);
+        // Seat the entire final paper strip on the threshold, out to each rail.
+        var sill = Gate + Left*1.12f;
+        m.Box(sill - Up*.24f,new(1.57f,.52f,6.49f),Slate);
+        m.Box(sill - Up*.13f,new(1.59f,.085f,6.54f),Brass);
+        m.Box(sill + Left*.65f + Up*.047f,new(.072f,.036f,6.36f),Gold);
+        // The central lantern sits on a fluted drum. Short vaulted galleries
+        // connect its shoulders to the two smaller octagonal watchtowers.
+        m.Spire(Gate - Up*4.97f,.28f,1.96f,4.89f,Ink,12);
+        m.Spire(Gate - Up*.10f,1.96f,1.84f,.22f,Brass,12);
+        m.Spire(Gate + Up*.12f,1.84f,1.74f,.69f,Velvet,12);
+        m.Spire(Gate + Up*.81f,1.76f,1.92f,.14f,Gold,12);
+        m.Spire(Gate + Up*.95f,1.92f,1.87f,.08f,Slate,12);
+        m.Ring(1.78f,.049f,1.044f,Gold,24,Gate);
+        for (int i = 0; i < 12; i++)
+        {
+            var axis = Right.Rotated(Down,i*Mathf.Tau/12);
+            m.Spire(Gate+axis*1.77f+Up*.10f,.125f,.094f,.76f,Brass,6);
+            m.Cut(Gate+axis*1.69f+Up*1.05f,Gate+axis*.94f+Up*1.05f,.17f,Gold);
+        }
+        Belfry(Gate+Up*1.03f,1.36f);
         foreach (int side in new[] { -1,1 })
         {
-            var tower = gate + Back*(4.07f*side) + Right*.52f;
-            m.Box(tower+Up*.38f,new(2,.78f,1.97f),Ink);
-            Tier(tower+Up*.75f,1.22f,1.04f);
-            var pillar = gate + Back*(2.04f*side) + Left*1.54f;
-            m.Box(pillar+Up*.8f,new(.26f,1.6f,.28f),Red);
-            m.Spire(pillar,.34f,.22f,.44f,Ink,6);
+            var tower = GateTower(side);
+            m.Spire(tower- Up*5,.23f,1.38f,5,Slate,8);
+            m.Spire(tower- Up*.16f,1.42f,1.40f,.20f,Brass,8);
+            m.Spire(tower+Up*.04f,1.39f,1.22f,.32f,Velvet,8);
+            m.Ring(1.21f,.087f,.37f,Gold,8,tower);
+            Belfry(tower+Up*.36f,.84f);
+            var gallery = Gate + Back*(2.23f*side);
+            m.Box(gallery+Up*.17f,new(2.95f,.58f,1.29f),Velvet);
+            foreach (int dir in new[] { -1,1 })
+            {
+                var eave = gallery + Right*(1.55f*dir) + Up*.48f;
+                var ridge = gallery + Up*1.14f;
+                var span = Back*.72f;
+                m.Quad(eave-span,eave+span,ridge+span,ridge-span,Slate);
+                for (int j = -3; j <= 3; j++)
+                {
+                    var offset = span*(j/3f) + Up*.024f;
+                    m.Cut(eave+offset,ridge+offset,.068f,Mathf.Abs(j)==3 ? Gold : Brass,.036f);
+                }
+            }
+            var pillar = gallery + Left*1.49f;
+            m.Spire(pillar,.24f,.16f,1.58f,Velvet,8);
+            m.Spire(pillar,.34f,.22f,.44f,Brass,6);
             m.Spire(pillar+Up*1.55f,.25f,.27f,.46f,"+ffd974",6);
-            m.Spire(pillar+Up*2,.35f,.04f,.21f,Ink,6);
-        }
-        m.Box(gate+Up*.43f,new(3.22f,.73f,5.56f),Ink);
-        Tier(gate+Up*.79f,1.87f,1.63f);
-        Tier(gate+Up*3.14f,1.30f,1.42f);
-        var peak = gate+Up*5.17f;
-        m.Spire(peak,.24f,0,.92f,Gold,8);
-        m.Ring(.23f,.09f, .39f,Gold,12,peak);
-        for (int j=-5;j<=5;j++)
-        {
-            m.Box(gate+new Vector3(-1.62f,.52f,j*.31f),new(.069f,.55f,.20f),
-                Mathf.Abs(j)<=2 ? "+ffd778" : Red);
+            m.Spire(pillar+Up*2,.35f,.04f,.39f,Ink,6);
         }
     }
 

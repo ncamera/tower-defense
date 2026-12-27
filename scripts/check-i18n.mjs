@@ -64,7 +64,7 @@ function technical(path, value, call) {
   if (path === 'game/Words.cs' && /^(?:\.(en|es)\.json|en_US|es_AR|WASD)$/.test(value)) return true
   if (call === 'GetCultureInfo' && /^(?:en-US|es-AR)$/.test(value)) return true
   if (/^game\/(?:Cinderwatch|SiegeDemo)\.cs$/.test(path) &&
-    /^(attack|day|aim|print|danger|loss|win|layout|proof|pause|menu|settings|saves|graphics|access|audio|mouse|render|impact|help|book|countdown|preview|dim|bright)$/.test(value)) return true
+    /^(attack|day|aim|blueprint|print|danger|loss|win|layout|proof|pause|menu|settings|saves|graphics|access|audio|mouse|render|impact|help|book|countdown|preview|dim|bright)$/.test(value)) return true
   if (path === 'game/SiegeDemo.cs' && (['Require', 'Check'].includes(call) || value.startsWith('{') ||
     /^\.(?:prefs|v[12])\.(?:lock|tmp|bak)$/.test(value))) return true
   if (path === 'game/SiegeHud.cs' && /^(I|II|III|IV)$/.test(value)) return true

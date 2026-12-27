@@ -7,7 +7,7 @@ using System.Collections.Generic;
 internal enum Cue
 {
     Hover, Select, Cancel, Build, Sell, Denied, Bolt, Lance, Fire, Bow,
-    Ink, Splat, Armor, Fracture, Blast, Skip, Rupture, Breach, Night, Dawn, Victory, Defeat, Upgrade, Ready, Page, Imprint
+    Ink, Splat, Armor, Fracture, Blast, Skip, Rupture, Breach, Night, Dawn, Victory, Defeat, Upgrade, Ready, Page, Imprint, Chime
 }
 
 // Short original one-shots built once at startup. No sample files or per-kill players.
@@ -165,7 +165,7 @@ internal sealed class SiegeAudio
             Cue.Lance => .098f, Cue.Bow => .145f, Cue.Fire => .175f, Cue.Rupture => .14f,
             Cue.Ink or Cue.Splat or Cue.Armor or Cue.Fracture => .115f,
             Cue.Blast or Cue.Night or Cue.Victory or Cue.Defeat => .82f,
-            Cue.Breach or Cue.Dawn or Cue.Upgrade => .50f, _ => .26f
+            Cue.Chime => 2.6f, Cue.Breach or Cue.Dawn or Cue.Upgrade => .50f, _ => .26f
         };
         byte[] data = new byte[(int)(duration * rate) * 2];
         int peak = Peak(Lane(cue));
@@ -223,6 +223,10 @@ internal sealed class SiegeAudio
                     + (1.84f * low + .48f * brushed) * Env(t, 62) + 2.4f * body * Env(t, 6)
                     + .63f * Ping(t-.046f, 237, 37) + 1.2f * low * Env(t-.046f, 55)
                     + .64f * rasp * Env(t-.114f, 13) + .59f * Ping(t-.141f, 106, 16, -171),
+                // A single cracked bell with paired, slightly detuned bronze modes.
+                Cue.Chime => .46f * Ping(t, 202, 1.8f) + .35f * Ping(t, 204, 2.1f)
+                    + .34f * Ping(t, 478, 2.6f) + .22f * Ping(t, 781, 3.7f)
+                    + .28f * Ping(t, 1191, 5.4f) + (low + body) * Env(t, 38),
                 Cue.Breach => .72f * Ping(t, 103, 9, -90) + .38f * Ping(t, 197, 10, -130) + low * Env(t, 15),
                 Cue.Night => .74f * Ping(t, 104, 4, -24) + .41f * Ping(t, 208, 5, -48) + low * Env(t, 7),
                 Cue.Defeat => Ping(t, 159, 5, -90) + .52f * Ping(t-.09f, 118, 5, -65),

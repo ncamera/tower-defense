@@ -17,7 +17,7 @@ public partial class BreachWorld : Node3D
     private readonly ArrayMesh[] buildings = new ArrayMesh[5];
     private readonly ArrayMesh[] platforms = new ArrayMesh[5];
     private readonly ArrayMesh[] mechanisms = new ArrayMesh[5];
-    private readonly ShaderMaterial surface = new(), sea = new(), terrain = new(), crowd = new();
+    private readonly ShaderMaterial surface = new(), gorge = new(), terrain = new(), crowd = new();
     private DirectionalLight3D sun = null!;
     private ArrayMesh vacant = null!, calmLamp = null!, warningLamp = null!;
     private MeshInstance3D lamps = null!, leftWing = null!, rightWing = null!;
@@ -27,6 +27,9 @@ public partial class BreachWorld : Node3D
     private float dusk, time, riderAngle = Mathf.Pi, step, flight;
     private Stroke riderShot;
     private float lastBrightness, lastRecoil;
+    private float chapter;
+    internal float Chime { get; private set; }
+    internal void RingBell() => Chime = 1;
     private Vector4 sealPool, burstPool, waxPool;
     private bool lastContrast, lastWarning, lastReduced, lastLowFlash;
     public bool LowFlash { get; set; }
@@ -72,10 +75,12 @@ public partial class BreachWorld : Node3D
         terrain.SetShaderParameter("terrain", true);
         Vector3 upper = BreachLandscape.Beacon(-1), lower = BreachLandscape.Beacon(1);
         terrain.SetShaderParameter("lamps", new Vector4(upper.X, upper.Z, lower.X, lower.Z));
-        sea.Shader = GD.Load<Shader>("res://Cove.gdshader");
+        gorge.Shader = GD.Load<Shader>("res://Cove.gdshader");
+        gorge.SetShaderParameter("panorama", GD.Load<Texture2D>("res://BellOrchard.png"));
         AddChild(new MeshInstance3D
         {
-            Mesh = new PlaneMesh { Size = new(52, 52) }, MaterialOverride = sea, Position = Down * 1.41f
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            Mesh = new PlaneMesh { Size = new(52, 52) }, MaterialOverride = gorge, Position = Down * 10
         });
         Model(new BreachLandscape().Bake(), Zero).MaterialOverride = terrain;
         calmLamp = BreachPieces.Lamps(false);
@@ -132,6 +137,7 @@ public partial class BreachWorld : Node3D
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = new("ab422e"),
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha, NoDepthTest = true, RenderPriority = 5
         };
+        CreateMoths();
         Light(0);
     }
 
@@ -143,6 +149,7 @@ public partial class BreachWorld : Node3D
         if (ShadowSize != size || size == 0)
             RenderingServer.DirectionalShadowAtlasSetSize(Mathf.Max(size, 512), true);
         ShadowSize = size;
+        gorge.SetShaderParameter("fine", level > 0);
         terrain.SetShaderParameter("fine", level > 0);
         surface.SetShaderParameter("fine", level > 0);
     }
@@ -154,7 +161,7 @@ public partial class BreachWorld : Node3D
         surface.SetShaderParameter("dusk", shade);
         terrain.SetShaderParameter("dusk", shade);
         crowd.SetShaderParameter("dusk", shade);
-        sea.SetShaderParameter("dusk", shade);
+        gorge.SetShaderParameter("dusk", shade);
     }
 
     // One independent slot per source keeps overlapping Wax volleys from erasing
@@ -203,7 +210,7 @@ public partial class BreachWorld : Node3D
         {
             lastBrightness = Brightness;
             sun.LightEnergy = Brightness;
-            sea.SetShaderParameter("brightness", Brightness);
+            gorge.SetShaderParameter("brightness", Brightness);
         }
         bool clear = reset || reduced || LowFlash || HighContrast || !ImpactLights || s.Phase != Stage.Night;
         if (UpdatePool(ref sealPool, .46f, dt, clear)) terrain.SetShaderParameter("seal_pool", sealPool);
@@ -212,6 +219,7 @@ public partial class BreachWorld : Node3D
         if (reset || HighContrast != lastContrast)
         {
             lastContrast = HighContrast;
+            gorge.SetShaderParameter("contrast", HighContrast);
             terrain.SetShaderParameter("contrast", HighContrast);
             crowd.SetShaderParameter("contrast", HighContrast);
             surface.SetShaderParameter("contrast", HighContrast);
@@ -219,12 +227,26 @@ public partial class BreachWorld : Node3D
         if (!reduced && dt > 0)
         {
             time += dt;
-            sea.SetShaderParameter("phase", time);
+            gorge.SetShaderParameter("phase", time);
+            terrain.SetShaderParameter("phase", time);
         }
+        float nextChapter = reduced || reset ? s.Night - 1 : Mathf.MoveToward(chapter, s.Night - 1, dt * .8f);
+        if (chapter != nextChapter)
+        {
+            chapter = nextChapter;
+            terrain.SetShaderParameter("chapter", chapter);
+            gorge.SetShaderParameter("chapter", chapter);
+        }
+        if (Chime > 0)
+        {
+            Chime = reset || s.Phase != Stage.Day ? 0 : Mathf.Max(0, Chime - dt / 3.4f);
+            gorge.SetShaderParameter("echo", LowFlash || HighContrast || reduced ? 0 : Mathf.Sin(Chime * Mathf.Pi));
+        }
+        MoveMoths(reduced);
         float blink = reduced ? 0 : Mathf.Max(0, 1 - Mathf.Abs(time % 4.8f - 4.5f) * 7.5f);
         eyes.Scale = new(1, 1, 1 - .96f * blink);
         float night = s.Phase == Stage.Day ? 0 : 1;
-        if (dusk != night) Light(reset || reduced ? night : Mathf.MoveToward(dusk, night, dt * 1.45f));
+        if (dusk != night) Light(reset || reduced ? night : Mathf.MoveToward(dusk, night, dt * .82f));
         if (reset || lastTick != s.Tick || lastReduced != reduced || lastLowFlash != LowFlash || lastRecoil != Recoil)
         {
             Upload(s, reduced);
@@ -263,7 +285,14 @@ public partial class BreachWorld : Node3D
         {
             Site site = sites[i];
             bool aiming = i == aimPad;
-            var kind = aiming ? previewGear : s.Buildings[i];
+            bool ghost = i == hoverPad && aimPad < 0 && SiegeFx.CanPreview(s, i, previewGear);
+            var kind = aiming || ghost ? previewGear : s.Buildings[i];
+            float opacity = ghost ? .37f : 0;
+            if (site.Weapon.Transparency != opacity)
+            {
+                site.Weapon.Transparency = site.Mechanism.Transparency = opacity;
+                site.LeftBlade.Transparency = site.RightBlade.Transparency = opacity;
+            }
             if (site.Built != s.Buildings[i] || reset)
             {
                 site.Built = s.Buildings[i];
@@ -286,6 +315,7 @@ public partial class BreachWorld : Node3D
             if (site.Weapon.Mesh != buildings[(int)kind]) site.Weapon.Mesh = buildings[(int)kind];
             var (phase, angle, snip) = site.Shot.TowerPose(kind, s.Facing(i), dt, quiet, Recoil);
             if (aiming) angle = previewAngle;
+            else if (ghost) angle = SiegeFx.OpeningAngle(i);
             site.Weapon.Rotation = Down * angle;
             site.Rise = reduced ? 0 : Mathf.Max(0, site.Rise - dt * 4.2f);
             float size = 1 - .43f * Mathf.Cos(site.Rise * Mathf.Tau) * site.Rise * site.Rise;
