@@ -19,6 +19,9 @@ public partial class Cinderwatch : Node3D
     private SiegeFx fx = null!;
     private Camera3D camera = null!;
     private SiegeAudio sound = null!;
+    private BoardPointer pointer = null!;
+    private FrameMeter meter = null!;
+    private bool background;
     private bool Finished => game.Phase is Stage.Won or Stage.Lost;
     private static readonly Vector3 Eye = new(0, 30, 20);
 
@@ -46,6 +49,11 @@ public partial class Cinderwatch : Node3D
         fx.Initialize(camera);
         hud = new SiegeHud { InstantResults = verify };
         AddChild(hud);
+        meter = new FrameMeter { Visible = false };
+        hud.Meter = meter;
+        AddChild(meter);
+        pointer = new BoardPointer();
+        AddChild(pointer);
         sound = new SiegeAudio(this);
         OpenStudio();
         if (!automated) GetTree().AutoAcceptQuit = false;
@@ -58,6 +66,11 @@ public partial class Cinderwatch : Node3D
     public override void _Notification(int what)
     {
         if (sound == null || studio == null || automated || !IsProcessing()) return;
+        if (what == NotificationApplicationFocusOut || what == NotificationApplicationFocusIn)
+        {
+            background = what == NotificationApplicationFocusOut;
+            ApplyMute();
+        }
         if (what == NotificationApplicationFocusOut && prefs.FocusPause &&
             page == Page.Closed && game.Phase == Stage.Night) ShowPage(Page.Pause);
         if (what == NotificationWMCloseRequest)
@@ -70,6 +83,8 @@ public partial class Cinderwatch : Node3D
 
     private void CloseGame()
     {
+        pointer.Shutdown();
+        if (sliderDirty) SavePreferences();
         // Allow the audio mixer to release any overlapping hits before engine shutdown.
         SetProcess(false);
         SetPhysicsProcess(false);
@@ -252,7 +267,7 @@ public partial class Cinderwatch : Node3D
         {
             if (right) return;
             if (!game.Strike(p)) { sound.Play(Cue.Denied); return; }
-            fx.Strike(p);
+            StampEffects(p);
             int bonus = game.StrikeTicks - game.StrikeLeft;
             fx.Refund(bonus);
             if (bonus > 0) sound.Play(Cue.Imprint,1.1f);
@@ -293,11 +308,11 @@ public partial class Cinderwatch : Node3D
 
     public override void _UnhandledInput(InputEvent e)
     {
-        if (automated) return;
+        if (automated || pointer == null || pointer.Consume(e)) return;
         if (paused) { MenuInput(e); return; }
         if (e is InputEventMouseButton { Pressed: true } button &&
             button.ButtonIndex is MouseButton.Left or MouseButton.Right)
-            Click(button.Position, button.ButtonIndex == MouseButton.Right);
+            Click(pointer.Resolve(button.Position), button.ButtonIndex == MouseButton.Right);
         if (e is not InputEventKey { Pressed: true, Echo: false } key) return;
         if ((hud.Book || Finished) && hud.Navigate(key.Keycode,out int action))
         {
@@ -328,21 +343,31 @@ public partial class Cinderwatch : Node3D
         }
     }
 
+    private void StampEffects(Vec position)
+    {
+        fx.Strike(position);
+        world.Pulse(position,true);
+        fx.Contacts(game.Contacts);
+    }
+
     private void Advance(Vec move)
     {
         int hp = game.Hp;
         game.Step(move);
+        fx.Contacts(game.Contacts);
         if (game.StrikeLeft == 0 && game.Tick > 1 && previousCooldown > 0) sound.Play(Cue.Ready);
         previousCooldown = game.StrikeLeft;
         if (game.SealEcho is Vec stamp)
         {
             fx.Strike(stamp);
+            world.Pulse(stamp,true);
             sound.Play(Cue.Blast, 1.23f);
             shake = Math.Max(shake, .072f);
         }
         if (game.Bursts.Count > 0)
         {
             fx.Overprint(game.Bursts);
+            world.Pulse(game.Bursts[0],false);
             sound.Play(Cue.Rupture, .98f + Math.Min(5, game.Bursts.Count) * .05f);
             shake = Math.Max(shake, .043f);
         }
@@ -385,10 +410,15 @@ public partial class Cinderwatch : Node3D
     private int previousCooldown;
     public override void _Process(double delta)
     {
-        float dt = measuring ? 1f / 60 : (float)delta;
+        float dt = measuring || capture != null || reel ? 1f / 60 : (float)delta;
         if (measuring) MeasureFrame();
         else if (automated) DemoFrame();
-        var pixel = GetViewport().GetMousePosition();
+        if (pointer == null) return;
+        if (sliderDirty && (!studio.Dragging || !Input.IsMouseButtonPressed(MouseButton.Left)))
+            FinishSlider();
+        meter.Visible = prefs.ShowFps && !paused && !hud.Book && !Finished;
+        var pixel = pointer.Resolve(GetViewport().GetMousePosition());
+        hud.Pointer = pixel;
         if (paused)
         {
             if (page == Page.Display)
@@ -402,6 +432,10 @@ public partial class Cinderwatch : Node3D
             Input.SetDefaultCursorShape(studio.ActiveAt(pixel) ? Input.CursorShape.PointingHand : Input.CursorShape.Arrow);
             return;
         }
+        // Hit tests and the reticle must use the same transform as this frame.
+        shake = Math.Max(0, shake - dt * .72f);
+        float jolt = prefs.Reduced || !prefs.Shake ? 0 : shake * prefs.ShakeStrength / 100f;
+        camera.Position = Eye + new Vector3(Mathf.Sin(game.Tick * 2.9f), 0, Mathf.Cos(game.Tick * 2.1f)) * jolt;
         int button = automated ? -1 : hud.Hit(pixel);
         int over = button == 0 && game.Phase == Stage.Day && aim < 0 && !hud.Book ? Pad(pixel) : -1;
         int hot = over >= 0 ? 40 + over : button;
@@ -413,9 +447,6 @@ public partial class Cinderwatch : Node3D
         bool preview = reel && frame is > 290 and < 453 or > 695 and < 831 || capture != null && pose is "danger" or "aim";
         if (preview) cursor = pose == "danger" ? new Vec(8,0) : new Vec(-5,1);
         float angle = Direction(cursor);
-        shake = Math.Max(0, shake - dt * .72f);
-        float jolt = prefs.Reduced || !prefs.Shake ? 0 : shake;
-        camera.Position = Eye + new Vector3(Mathf.Sin(game.Tick * 2.9f), 0, Mathf.Cos(game.Tick * 2.1f)) * jolt;
         world.Display(game, over, aim, angle, selected, prefs.Reduced, paused ? 0 : dt);
         fx.Display(game, aim, over, selected, angle, sweep, cursor, (button == 0 || preview) && game.Phase == Stage.Night,
             prefs.Reduced, paused ? 0 : dt);

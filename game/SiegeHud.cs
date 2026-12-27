@@ -9,6 +9,8 @@ public partial class SiegeHud : Control
     public bool HighContrast { get; set; }
     public bool LargeText { get; set; }
     public bool Hints { get; set; } = true;
+    public Vector2 Pointer { get; set; }
+    internal FrameMeter? Meter { get; set; }
     private Color Ink => HighContrast ? Colors.Black : new(0x182336ffu);
     private Color Paper => HighContrast ? Colors.White : new(0xf2e5c9ffu);
     private Color Pale => HighContrast ? Colors.White : new(0xfff8e7ffu);
@@ -70,6 +72,7 @@ public partial class SiegeHud : Control
     public int Hit(Vector2 pos)
     {
         if (battle == null) return -1;
+        if (Meter is { Visible:true } meter && meter.Bounds.HasPoint(pos)) return -1;
         if (Menu.HasPoint(pos)) return 17;
         if (!Finished && CanOpen && BookButton.HasPoint(pos)) return 9;
         if (InBook)
@@ -124,7 +127,7 @@ public partial class SiegeHud : Control
         (battle, this.selected, this.hoverPad, this.aimPad, this.sweep) = (s, selected, hoverPad, aimPad, sweep);
         (this.paused, this.reduced, this.muted) = (paused, reduced, muted);
         (bank, this.plates, this.notice) = (embers, plates, notice);
-        var mouse = GetViewport().GetMousePosition();
+        var mouse = Pointer;
         if (!InBook || mouse != lastMouse || (nav == 36 && !Defense.PrintTree.CanBuy(plates, FocusNode, bank))) nav = 0;
         lastMouse = mouse;
         hover = paused ? -1 : nav != 0 ? nav : Hit(mouse);

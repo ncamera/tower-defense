@@ -7,6 +7,10 @@ outside version control. Inspect staged changes before committing.
 
 ## Engineering
 
+- Use headless Godot for automated checks. For captures or GPU measurements
+  verify the secondary screen index first and pass `-Screen` to the development
+  script or `--screen` to Godot. Keep the primary monitor free during QA.
+
 - Follow [interface localization](docs/localization.md) for every player-facing
   change. Add stable keys to both catalogs, including contextual feedback and
   accessibility text. Keep player data independent of translated strings.

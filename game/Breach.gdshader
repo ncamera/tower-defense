@@ -7,6 +7,9 @@ uniform bool fine = true;
 uniform bool contrast = false;
 uniform bool alarm = false;
 uniform vec4 lamps;
+uniform vec4 seal_pool;
+uniform vec4 burst_pool;
+uniform vec4 wax_pool;
 uniform float dusk = 0.0;
 
 varying vec3 relief;
@@ -25,7 +28,11 @@ void vertex() {
         float hit = INSTANCE_CUSTOM.r;
         float seed = INSTANCE_CUSTOM.g;
         float wax = INSTANCE_CUSTOM.b;
+        // A cool chisel of light separates shoulders in dense groups. Keep the
+        // eye whites and the gilt points of heavy helmets free of the tint.
         vec3 pigment = COLOR.rgb * (0.90 + 0.23 * seed);
+        float edge = smoothstep(0.27, 0.88, dot(n, vec3(-0.82, 0.35, -0.45)));
+        pigment += vec3(0.024, 0.069, 0.115) * edge * dusk * (1.0 - COLOR.a);
         if (contrast) {
             pigment = mix(pigment * 0.38, min(pigment * 1.45, vec3(1.0)), COLOR.a);
         }
@@ -33,10 +40,21 @@ void vertex() {
         relief = mix(pigment, vec3(1.0, 0.57, 0.15), hit * hit);
     } else {
         relief *= mix(vec3(1.0), vec3(0.52, 0.67, 0.87), dusk * (1.0 - COLOR.a));
+        if (!terrain) {
+            float edge = smoothstep(0.42, 0.94, dot(n, vec3(-0.82, 0.35, -0.45)));
+            relief += vec3(0.046, 0.105, 0.16) * edge * dusk * (1.0 - COLOR.a);
+        }
         if (contrast && !terrain) {
             relief *= mix(0.75, 1.28, COLOR.a);
         }
     }
+}
+
+// Squared distances give a compact falloff without one hardware light per hit.
+float imprint(vec2 p, vec4 pool) {
+    vec2 offset = p - pool.xy;
+    float attenuation = max(0.0, 1.0 - dot(offset, offset) * pool.z);
+    return attenuation * attenuation * pool.w;
 }
 
 void fragment() {
@@ -61,14 +79,24 @@ void fragment() {
             // Cool moonlight through a narrow window, with warm pools at
             // the two physical watch lamps and the ink well.
             float beam = cos(0.34 * p.x - 0.24 * p.y);
+            float shafts = smoothstep(0.36, 0.79, cos(0.8 * p.x - 0.49 * p.y + 0.25));
             float glow = min(distance(p, lamps.xy), distance(p, lamps.zw));
             float light = 1.0 - smoothstep(0.0, 3.6, glow);
-            ink *= 1.0 - 0.21 * border + 0.055 * beam;
-            ink += bank * dusk * vec3(0.025, 0.047, 0.115);
+            ink *= 1.0 - 0.28 * border + 0.055 * beam;
+            ink += bank * dusk * vec3(0.038, 0.063, 0.113);
+            ink += (0.17 + 0.83 * dusk) * shafts * vec3(0.025, 0.044, 0.067) * (0.34 + 0.66 * bank);
             float ground = 1.0 - smoothstep(0.1, 0.24, local.y);
             ink += vec3(0.09, 0.05, 0.018) * ground * (1.0 - smoothstep(0.2, 3.6, distance(p, vec2(12.0, 0.82))));
             vec3 glow_color = alarm ? vec3(0.37, 0.055, 0.02) : vec3(0.28, 0.14, 0.035);
-            ink += glow_color * ground * light * (0.14 + 0.86 * dusk);
+            ink += glow_color * ground * light * (0.14 + 0.86 * dusk) * (0.56 + 1.35 * light);
+            if (seal_pool.w + burst_pool.w + wax_pool.w > 0.0) {
+                float stamp = imprint(p, seal_pool);
+                float heat = max(imprint(p, burst_pool), 0.68 * imprint(p, wax_pool));
+                float influence = max(stamp, heat) * ground;
+                // The paper turns copper at contact instead of washing out white.
+                vec3 tint = mix(vec3(0.58, 0.12, 0.018), vec3(0.68, 0.30, 0.052), stamp);
+                ink += influence * (tint - ink * vec3(0.13, 0.39, 0.59));
+            }
         }
         if (alarm && p.x >= lamps.x) {
             ink = mix(ink, vec3(0.82, 0.27, 0.09), bank * 0.32);
@@ -85,5 +113,6 @@ void light() {
     float cut = smoothstep(0.09, 0.77, diffuse);
     vec3 key = mix(vec3(0.54, 0.59, 0.68), vec3(1.04, 1.01, 0.96), cut);
     vec3 shadow = contrast ? vec3(0.74, 0.79, 0.86) : vec3(0.44, 0.53, 0.68);
-    DIFFUSE_LIGHT = key * mix(shadow, vec3(1.0), ATTENUATION);
+    // Godot packs PI in LIGHT_COLOR for ordinary direct lights.
+    DIFFUSE_LIGHT += key * (LIGHT_COLOR / PI) * mix(shadow, vec3(1.0), ATTENUATION);
 }

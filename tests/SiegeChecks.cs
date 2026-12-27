@@ -14,6 +14,7 @@ internal static class SiegeChecks
         Workshop();
         Checkpoints();
         AimedSeal();
+        WeaponContacts();
         var day = new Siege();
         day.Step(Vector2.One);
         Check(day.Tick == 0 && day.Phase == Stage.Day && !day.Strike(default), "day is safe");
@@ -70,6 +71,64 @@ internal static class SiegeChecks
             Check(hard.Phase == Stage.Won && hard.Reward > won.Reward, "active final edition win");
         }
         Console.WriteLine($"Siege checks passed. Three nights, {won.Kills} kills, {won.Reward} Ink.");
+    }
+
+    private static void WeaponContacts()
+    {
+        var cut = new Siege(0xf0);
+        cut.Build(2, Gear.Lance, MathF.PI / 2, false);
+        cut.StartNight();
+        while (cut.Tick < 900 && cut.Shots.Count == 0) cut.Step(default);
+        Check(cut.Shots.Count == 1 && cut.Contacts.Count > 0
+            && cut.Contacts.All(hit => hit.Tool == Siege.Source.Shears
+                && Math.Abs(hit.Position.X) <= Siege.Radius(Gear.Lance)
+                && hit.Position != cut.Shots[0].To), "cuts mark victims, not the maximum reach");
+        for (int i = 0; i < 12; i++)
+        {
+            cut.Horde.Clear();
+            cut.Step(default);
+        }
+        Check(cut.Shots.Count == 1 && cut.Contacts.Count == 0, "empty repeat still fires without a hit");
+
+        var wax = new Siege(0,4);
+        wax.Build(2, Gear.Flame, MathF.PI / 2, false);
+        wax.StartNight();
+        while (wax.Tick < 900 && wax.Contacts.Count == 0) wax.Step(default);
+        Check(wax.Contacts.Any(hit => hit.Tool == Siege.Source.Wax), "direct wax contact");
+        wax.Buildings[2] = Gear.Empty;
+        for (int i = 0; i < 15; i++) wax.Step(default);
+        Check(wax.Horde.Any(g => g.BurnTicks > 0 && g.HitTicks > 0)
+            && wax.Contacts.Count == 0, "ongoing burn does not replay a direct hit");
+
+        var seal = new Siege(0,4);
+        seal.StartNight();
+        for (int i = 0; i < 110; i++) seal.Step(default);
+        var armored = seal.Horde.First(g => g.Heavy);
+        var location = armored.Position;
+        Check(seal.Strike(location) && armored.Position.X < location.X
+            && seal.Contacts.Any(hit => hit.Heavy && !hit.Lethal && hit.Position == location
+                && hit.Tool == Siege.Source.Seal), "strike before knockback");
+        int contacts = seal.Contacts.Count;
+        Check(!seal.Strike(default) && seal.Contacts.Count == contacts, "rejected click preserves pending marks");
+        seal.Step(default);
+        Check(seal.Contacts.Count == 0, "manual strike consumed once");
+
+        // Stress only the event budget with coincident victims. Every victim
+        // still receives damage when the presentation buffer is full.
+        var crowd = new Siege();
+        crowd.StartNight();
+        for (int i = 0; i < Siege.ContactLimit + 10; i++)
+        {
+            var wave = new Siege();
+            wave.StartNight();
+            while (wave.Horde.Count == 0) wave.Step(default);
+            crowd.Horde.Add(wave.Horde[0]);
+        }
+        int victims = crowd.Horde.Count;
+        Check(crowd.Strike(crowd.Horde[0].Position) && crowd.Contacts.Count <= Siege.ContactLimit
+            && crowd.Contacts.All(hit => hit.Lethal), "bounded strike marks");
+        crowd.Step(default);
+        Check(crowd.Kills == victims && crowd.Contacts.Count == 0, "cosmetic cap never limits damage");
     }
 
     private static void AimedSeal()
@@ -228,6 +287,12 @@ internal static class SiegeChecks
                 int jumps = 0;
                 foreach (var volley in game.Shots)
                 {
+                    if (volley.Kind == Gear.Repeater && game.Contacts.Count < Siege.ContactLimit - 12)
+                    {
+                        var expected = volley.Pad < 0 ? Siege.Source.Rider : Siege.Source.Type;
+                        Check(game.Contacts.Any(hit => hit.Tool == expected && hit.Position == volley.To
+                            && hit.Approach == volley.To - volley.From), "direct and ricochet endpoint contacts");
+                    }
                     if (volley.Pad == 8)
                     {
                         if (game.Tick - lastCut == 12) recut = true;

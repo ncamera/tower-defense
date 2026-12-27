@@ -7,16 +7,17 @@ using Vec = System.Numerics.Vector2;
 // The attack previews share the simulation's angular and width constants.
 internal partial class SiegeFx : Control
 {
-    private readonly record struct Trace(Vector2 A, Vector2 B, Gear Tool, bool Bounce, float Life, float End);
-    private readonly record struct Burst(Vector2 Center, float End);
-    private readonly record struct Spark(Vector2 Start, Vector2 Vel, Color Color, float End, float Life);
-    private readonly record struct Pop(Vector2 Start, int Count, float End);
-    private readonly List<Trace> lines = new();
-    private readonly List<Burst> bursts = new();
-    private readonly List<Spark> bits = new();
-    private readonly List<Pop> pops = new();
+    private readonly record struct Trace(Vec A, Vec B, Gear Tool, bool Bounce, float Life, float End);
+    private readonly record struct Burst(Vec Center, float End);
+    private readonly record struct Pop(Vec Start, float Offset, int Count, float End);
+    private readonly List<Trace> lines = new(60);
+    private readonly List<Burst> bursts = new(16);
+    private readonly List<Pop> pops = new(8);
     private readonly Random rng = new(118);
     public int ParticleLimit { get; set; } = 315;
+    public bool ShowCounts { get; set; } = true;
+    public bool Trails { get; set; } = true;
+    public float ImpactScale { get; set; } = 1;
     private FontVariation caption = null!;
     public bool LargeText { get; set; }
     public bool HighContrast { get; set; }
@@ -28,7 +29,7 @@ internal partial class SiegeFx : Control
     private int refundTicks;
     private float refundEnd;
     private float now, blastEnd;
-    private Vector2 blast;
+    private Vec blast;
     private int lastGroup;
     private bool reduced;
     private Siege game = null!;
@@ -51,6 +52,7 @@ internal partial class SiegeFx : Control
     {
         lines.Clear();
         bursts.Clear();
+        marks.Clear();
         refundEnd = 0;
         bits.Clear();
         pops.Clear();
@@ -82,6 +84,7 @@ internal partial class SiegeFx : Control
         for (int i = lines.Count - 1; i >= 0; i--)
             if (lines[i].End <= now) lines.RemoveAt(i);
         while (bursts.Count > 0 && bursts[0].End <= now) bursts.RemoveAt(0);
+        while (marks.Count > 0 && marks[0].End <= now) marks.RemoveAt(0);
         while (pops.Count > 0 && pops[0].End <= now) pops.RemoveAt(0);
         QueueRedraw();
     }
@@ -90,15 +93,8 @@ internal partial class SiegeFx : Control
     {
         Vec d = shot.To - shot.From;
         Vec start = shot.From + (!shot.Bounce && shot.Pad >= 0 && d.LengthSquared() > 1 ? Vec.Normalize(d) * .9f : Vec.Zero);
-        Vector2 a = Point(start, shot.Bounce ? .31f : 1.04f), b = Point(shot.To, .31f);
         float life = shot.Kind == Gear.Lance ? .21f : shot.Bounce ? .17f : .13f;
-        if (lines.Count < 60) lines.Add(new(a, b, shot.Kind, shot.Bounce, life, now + life));
-        if (reduced || LowFlash || ParticleLimit <= 0) return;
-        if (shot.Kind == Gear.Flame)
-            for (int i = 0; i < 6; i++) Scatter(a.Lerp(b, rng.NextSingle()), 1, Fire, 52);
-        else if (shot.Kind == Gear.Lance)
-            for (int i = 0; i < 16; i++) Scatter(a.Lerp(b, rng.NextSingle()), 1, i % 3 == 0 ? Blue : Ivory, 80);
-        else Scatter(b, shot.Bounce ? 9 : 3, Gold, 85);
+        if (lines.Count < 60) lines.Add(new(start, shot.To, shot.Kind, shot.Bounce, life, now + life));
     }
 
     public void Overprint(List<Vec> centers)
@@ -106,9 +102,8 @@ internal partial class SiegeFx : Control
         foreach (var p in centers)
         {
             if (bursts.Count >= 16) break;
-            var center = Point(p, .36f);
-            bursts.Add(new(center, now + .32f));
-            Scatter(center, 11, Fire, 140);
+            bursts.Add(new(p, now + .32f));
+            Scatter(p, 9, Fire, 146, Fleck.Wax, major:true);
         }
     }
 
@@ -118,29 +113,19 @@ internal partial class SiegeFx : Control
         refundEnd = ticks > 0 ? now + 1.15f : 0;
     }
 
-    private void Scatter(Vector2 p, int amount, Color color, float speed)
-    {
-        if (reduced || LowFlash) return;
-        for (int i = 0; i < amount && bits.Count < ParticleLimit; i++)
-        {
-            float life = .18f + rng.NextSingle() * .22f;
-            var v = Vector2.FromAngle(rng.NextSingle() * Mathf.Tau) * (speed * (.3f + rng.NextSingle()));
-            bits.Add(new(p, v - Vector2.Down * 46, color, now + life, life));
-        }
-    }
-
-    public void Build(Vec p) => Scatter(Point(p, .45f), 20, Ivory, 110);
+    public void Build(Vec p) => Scatter(p, 20, Ivory, 110, Fleck.Paper);
     public void Strike(Vec p)
     {
-        blast = Point(p);
-        blastEnd = now + .64f;
-        Scatter(blast, 55, Fire, 310);
+        blast = p;
+        blastEnd = now + SealDuration;
+        Scatter(p, 32, Fire, 340, Fleck.Wax, major:true);
+        Scatter(p, 16, Gold, 400, Fleck.Paper, major:true);
     }
 
     public void Kills(List<Vec> deaths)
     {
-        foreach (Vec pos in deaths) Scatter(Point(pos, .28f), 3, Ink, 82);
-        var origin = Point(deaths[0], .5f);
+        if (deaths.Count == 0) return;
+        foreach (Vec pos in deaths) Scatter(pos, 2, Ink, 82, Fleck.Ink);
         if (pops.Count > 0 && now < pops[^1].End - .53f)
         {
             var prev = pops[^1];
@@ -149,13 +134,14 @@ internal partial class SiegeFx : Control
         else
         {
             lastGroup++;
-            pops.Add(new(origin + Vector2.Right * (lastGroup % 3 - 1) * 16, deaths.Count, now + .68f));
+            pops.Add(new(deaths[0], (lastGroup % 3 - 1) * 16, deaths.Count, now + .68f));
         }
     }
 
     public override void _Draw()
     {
         if (game == null) return;
+        ProjectBoard();
         if (game.Phase == Stage.Day)
         {
             for (int i = 0; i < Siege.Pads.Length; i++)
@@ -167,35 +153,33 @@ internal partial class SiegeFx : Control
         foreach (var burst in bursts)
         {
             float a = (burst.End - now) / .32f;
+            var center = ProjectAnchor(burst.Center, .36f);
             float r = reduced || LowFlash ? 26 : 44 - 34 * a * a;
-            if (!LowFlash) Rays(burst.Center, r, r + 22 * a, 11, new Color(Fire, a), 3);
-            DrawCircle(burst.Center, r * .9f, new Color(Gold, a * (LowFlash ? .14f : .48f)));
-            DrawCircle(burst.Center, r, new Color(Ink, a), false, 2, true);
+            if (!LowFlash && !reduced) Rays(center, r, r + 18 * a * ImpactScale, 9, new Color(Fire, a), 3);
+            DrawCircle(center, r - 3, new Color(Fire, a * .68f), false, 4, true);
+            DrawCircle(center, r, new Color(Ink, a), false, 2, true);
         }
-        if (blastEnd > now) Seal((blastEnd - now) / .64f);
+        if (blastEnd > now) Seal((blastEnd - now) / SealDuration);
+        foreach (var mark in marks) DrawContact(mark);
         if (refundEnd > now && game.Phase == Stage.Night)
         {
             float a = (refundEnd - now) / 1.15f;
             Label(new(415, 575 + (reduced ? 0 : a * 12)), Words.T("hud.effect.refund", refundTicks / 60f), Ivory, a);
         }
-        foreach (var b in bits)
-        {
-            float t = b.Life - (b.End - now);
-            var p = b.Start + b.Vel * t + Vector2.Down * (180 * t * t);
-            DrawLine(p, p + b.Vel * .034f, new Color(b.Color, 1 - t / b.Life), 3);
-        }
+        foreach (var b in bits) DrawFleck(b);
         foreach (var pop in pops)
         {
             float a = (pop.End - now) / .68f;
             float t = 1 - a;
-            if (!reduced && !LowFlash && ParticleLimit > 0)
+            var origin = ProjectAnchor(pop.Start, .5f) + Vector2.Right * pop.Offset;
+            if (Trails && !reduced && !LowFlash && ParticleLimit > 0)
             {
-                var comet = pop.Start.Lerp(new Vector2(666,57), t*t) + Vector2.Up * (112 * t * a);
+                var comet = origin.Lerp(new Vector2(666,57), t*t) + Vector2.Up * (112 * t * a);
                 DrawCircle(comet, 4, Fire);
                 DrawCircle(comet, 2.2f, Ivory);
             }
-            if (pop.Count < 4 || LowFlash) continue;
-            var at = pop.Start + Vector2.Up * (reduced ? 10 : 12 + t * 46);
+            if (!ShowCounts || pop.Count < 4) continue;
+            var at = origin + Vector2.Up * (reduced || LowFlash ? 10 : 12 + t * 46);
             Label(at, Words.T("hud.effect.kills", pop.Count), pop.Count > 6 ? Gold : Ivory, a);
         }
         if (target && game.StrikeLeft == 0) PreviewSeal();
@@ -247,70 +231,79 @@ internal partial class SiegeFx : Control
         }
     }
 
+    private const float SealDuration = .84f;
+    private static readonly Vector2[] EyeCut = [new(-34,0),new(-12,-15),new(10,-16),new(34,0),
+        new(10,15),new(-12,16),new(-34,0)];
+
     private void Seal(float t)
     {
-        float a = Math.Min(1, t * 1.8f);
         float r = Siege.StrikeRadius * 40;
-        float impact = reduced || LowFlash ? 0 : Mathf.Max(0, 1 - (1 - t) * 4);
-        if (LowFlash) a *= .48f;
-        Color red = new(Fire, a), cream = new(Ivory, a);
-        DrawSetTransform(blast, -.18f, new Vector2(1, .83205f));
-        DrawCircle(default, r, new Color(Fire, .18f * a));
-        DrawCircle(default, r, cream, false, 11, true);
-        DrawCircle(default, r, red, false, 7, true);
-        DrawCircle(default, r - 9, red, false, 2, true);
-        Rays(default, 47, r - 13, 36, red, 4);
-        if (impact > 0) Rays(default, r + 13, r + 13 + impact * 54, 22, cream, 4);
-        DrawCircle(default, 40, red);
-        DrawCircle(default, 43, red, false, 2, true);
-        DrawColoredPolygon([new(-37,0),new(-14,-17),new(12,-18),new(37,0),new(12,18),new(-14,17)], cream);
-        DrawCircle(default, 15, new Color(Ink, a));
-        DrawCircle(new(5,-6), 5, cream);
+        float age = (1 - t) * SealDuration;
+        // Hold the contact pose for two frames at 60 Hz, rebound and leave a
+        // hollow red impression. The actual strike radius never changes.
+        float impulse = reduced || LowFlash ? 0 : Mathf.Clamp(1 - (age - .033f) / .15f, 0, 1);
+        float rebound = Mathf.Sin((1 - impulse) * Mathf.Tau) * impulse;
+        float a = Math.Min(1, t * 2) * (LowFlash ? .58f : .65f + .35f * impulse);
+        Color red = new(Fire, a);
+        DrawSetTransform(ProjectAnchor(blast, .12f), 0, new Vector2(1, .83205f));
+        if (!LowFlash) DrawCircle(default, r, new Color(Ivory, a * .83f), false, 6 + impulse * 4, true);
+        DrawCircle(default, r, red, false, 3 + impulse * 4, true);
+        DrawCircle(default, r - 8, red, false, 2, true);
+        Rays(default, r - 22, r - 11, 28, red, 3);
+        if (impulse > 0)
+        {
+            float edge = r + 6 + 25 * (1 - impulse);
+            Rays(default, edge, edge + impulse * 33 * ImpactScale, 20, new Color(Ink, impulse), 3);
+        }
+        float scale = 1 + (.15f * impulse - .17f * rebound) * ImpactScale;
+        DrawSetTransform(ProjectAnchor(blast, .12f), -.15f, new Vector2(scale, .83205f * (1 - .36f * impulse)));
+        DrawPolyline(EyeCut, red, 4, true);
+        DrawCircle(default, 9, red, false, 4, true);
         DrawSetTransform(Vector2.Zero);
     }
 
     private void DrawShot(Trace line)
     {
         float a = (line.End - now) / line.Life;
-        Vector2 start = line.A, end = line.B;
+        Vector2 start = ProjectAnchor(line.A, line.Bounce ? .31f : 1.04f), end = ProjectAnchor(line.B, .31f);
         Vector2 dir = (end - start).Normalized(), side = dir.Orthogonal();
-        Color edge = new(Ink, a), paper = new(Ivory, a);
-        if (LowFlash)
-        {
-            DrawLine(start, end, new Color(line.Tool == Gear.Flame ? Fire : Ink, a * .72f),
-                line.Tool == Gear.Flame ? 7 : 2, true);
-            return;
-        }
+        bool ornate = Trails && !LowFlash;
+        Color edge = new(Ink, a * (LowFlash ? .65f : .94f));
         if (line.Tool == Gear.Lance)
         {
-            float gap = reduced ? 2 : 2 + 5 * a;
-            DrawLine(start, end, new Color(Blue, a * .65f), 10 * a, true);
-            DrawLine(start, end, paper, 4 * a, true);
-            DrawLine(start, end + side * gap, edge, 2, true);
-            DrawLine(start, end - side * gap, edge, 2, true);
-            Rays(start, 6, 10 + a * 12, 8, paper, 3);
+            float gap = reduced || !ornate ? 3 : 2 + 5 * a * a;
+            if (ornate)
+            {
+                DrawLine(start, end, new Color(Blue, a * .58f), 8, true);
+                DrawLine(start, end, new Color(Ivory, a), 3, true);
+                Rays(start, 6, reduced ? 12 : 10 + a * 12, 6, new Color(Ivory, a), 3);
+            }
+            DrawLine(start + side, end + side * gap, edge, 2, true);
+            DrawLine(start - side, end - side * gap, edge, 2, true);
         }
         else if (line.Tool == Gear.Flame)
         {
-            for (int i = 0; i < 12; i++)
+            // A thin thread feeds separated molten beads. The pierced target
+            // receives the larger droplet, never the empty end of the shot.
+            DrawLine(start, end, new Color(Fire, .61f * a), 3, true);
+            int beads = ornate ? 8 : 4;
+            for (int i = 0; i < beads; i++)
             {
-                float f = (i + (reduced ? 0 : 1 - a)) / 12;
-                Vector2 p = start.Lerp(end, f) + side * (Mathf.Sin(f * 18) * 9 * f);
-                float size = 6 + 15 * f;
-                DrawCircle(p, size, new Color(Fire, a * .7f));
-                DrawCircle(p, size * .55f, new Color(Gold, a));
-                DrawCircle(p, size * .26f, paper);
+                float f = (i + (reduced || !ornate ? .5f : 1 - a)) / beads;
+                Vector2 p = start.Lerp(end, f) + side * (Mathf.Sin(f * 18) * 6 * f);
+                float size = 3 + 4 * (1 - f);
+                DrawCircle(p, size, new Color(Fire, a * .85f));
+                if (ornate) DrawCircle(p - side, size * .5f, new Color(Gold, a));
             }
         }
         else
         {
-            DrawLine(start, end, edge, line.Bounce ? 6 : 4, true);
-            DrawLine(start, end, new Color(line.Bounce ? Fire : Gold, a), 2.3f, true);
-            if (line.Bounce) Rays(end, 6, 16, 6, edge, 2);
-            DrawSetTransform(end, dir.Angle());
-            DrawRect(new(-5,-5,10,10), edge);
-            DrawRect(new(-3,-3,6,6), paper);
-            DrawSetTransform(Vector2.Zero);
+            DrawLine(start, end, edge, line.Bounce ? 5 : 3, true);
+            if (ornate)
+            {
+                DrawLine(start, end, new Color(line.Bounce ? Fire : Gold, a), 1.8f, true);
+                if (line.Bounce) Rays(end, 6, 16, 6, edge, 2);
+            }
         }
     }
 

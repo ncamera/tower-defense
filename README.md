@@ -28,6 +28,8 @@ Win to unlock the next edition. Cycle editions in the workshop. II, III and IV g
 
 ## Checkpoints and preferences
 
+For a slower pointer choose **Settings → Mouse → Board pointer → Adjustable**. Both axes start at 70%. Hold **Shift** to line up a shot. The [PC settings guide](docs/pc-options.md) explains cursor size, comfort, graphics overrides and sound mixing.
+
 Each file autosaves at dawn and before an attack. Choose **Save checkpoint** during the day to keep confirmed placements. Leaving during combat or choosing **Restart this night** returns you to preparation for that night. **New run** replaces the checkpoint after confirmation and keeps the file's plates, Ink and unlocked editions. Only a completed victory or defeat pays out.
 
 The Windows save directory is usually `%APPDATA%\Godot\app_userdata\Cinderwatch\`. File 1 keeps `workshop.json`. Files 2 and 3 use `workshop-2.json` and `workshop-3.json`. The first migrated write keeps a sibling `.v1.bak` or `.v2.bak` copy. Legacy ranks are refunded in Ink. A locked or invalid file permits temporary play only.
@@ -69,6 +71,7 @@ Setup downloads a pinned [Godot .NET editor](https://godotengine.org/download/ar
 | `./dev.ps1 quick` | Start on a temporary interactive board. The exported player accepts `Outpost.exe -- --quick` |
 | `./dev.ps1 check` | Validate agents and specs, run simulation checks, build, replay siege input and check both scenes headlessly |
 | `./dev.ps1 capture` | Render a scripted Linocut battle to `out/preview.png` |
+| `./dev.ps1 capture -Screen 0` | Target Godot display index 0. Choose a verified secondary display for QA. Play, quick, classic, frames and `scripts/measure-siege.ps1` also accept `-Screen`. |
 | `./dev.ps1 classic` | Play Pinewatch, the original single-wave defense. The Windows player also accepts `Outpost.exe -- --classic` |
 | `./dev.ps1 bench` | Measure the classic simulation in isolation with 1,000 and 10,000 enemies |
 | `./dev.ps1 export` | Build a local Windows release under `out/windows/` |

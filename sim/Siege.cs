@@ -91,12 +91,18 @@ public sealed partial class Siege
     public List<Volley> Shots { get; } = new(Pads.Length + 1);
     public List<Vector2> Deaths { get; } = new(128);
 
+    // A successful manual strike can arrive between ticks. Each operation owns
+    // its own contact batch. Presentation consumes it before the next operation.
+    public enum Source { Type, Shears, Wax, Seal, Rider }
+    public readonly record struct Contact(Vector2 Position, Vector2 Approach, Source Tool, bool Heavy, bool Lethal);
+    public const int ContactLimit = 80;
+    public List<Contact> Contacts { get; } = new(ContactLimit);
+
     private readonly int[] _ready = new int[Pads.Length];
     private readonly int[] _shots = new int[Pads.Length], _repeat = new int[Pads.Length];
     private readonly float[] _repeatAngle = new float[Pads.Length];
     private int _nextArrow, _echo;
     private Vector2 _stamp;
-    private enum Source { Type, Shears, Wax, Seal, Rider }
     private bool Has(int node) => (Plates & (1 << node)) != 0;
 
     public Siege(int plates = 0, int edition = 1)
@@ -146,6 +152,7 @@ public sealed partial class Siege
         if (Phase != Stage.Day) return false;
         Phase = Stage.Night;
         Tick = Spawned = StrikeLeft = _nextArrow = _echo = 0;
+        Contacts.Clear();
         Shots.Clear();
         Deaths.Clear();
         Bursts.Clear();
@@ -176,6 +183,7 @@ public sealed partial class Siege
     {
         if (Phase != Stage.Night || StrikeLeft > 0 || !float.IsFinite(position.LengthSquared())) return false;
         StrikeLeft = StrikeTicks - BonusTicks(HeaviesAt(position));
+        Contacts.Clear();
         _stamp = position;
         if (Has(15)) _echo = Tick + 36;
         Stamp(position);
@@ -188,7 +196,7 @@ public sealed partial class Siege
         {
             var delta = unit.Position - position;
             if (delta.LengthSquared() > StrikeRadius * StrikeRadius) continue;
-            Hit(unit, Has(13) ? 105 : 55, Source.Seal);
+            Hit(unit, Has(13) ? 105 : 55, Source.Seal, delta);
             if (unit.Health > 0)
             {
                 float x = Math.Max(Entry, unit.Position.X - 1.75f);
@@ -199,6 +207,7 @@ public sealed partial class Siege
 
     public void Step(Vector2 move)
     {
+        Contacts.Clear();
         if (Phase != Stage.Night) return;
         Tick++;
         Shots.Clear();
@@ -330,12 +339,16 @@ public sealed partial class Siege
         }
     }
 
-    private void Hit(Grunt unit, float damage, Source source)
+    private void Hit(Grunt unit, float damage, Source source, Vector2? approach = null)
     {
         if (unit.Health <= 0) return;
         unit.Health -= damage * (Proof == 2 && unit.Heavy ? 1.75f : 1);
         if (unit.Health <= 0) unit.Killer = (int)source;
         unit.HitTicks = 5;
+        // Burn ticks and area splash already have separate cues. Reserve the
+        // tail of dense volleys for armored targets and sample before knockback.
+        if (approach is Vector2 direction && Contacts.Count < (unit.Heavy ? ContactLimit : ContactLimit - 12))
+            Contacts.Add(new(unit.Position, direction, source, unit.Heavy, unit.Health <= 0));
     }
 
     private void FireRider(Vector2 move)
@@ -348,7 +361,7 @@ public sealed partial class Siege
             if (unit.Health > 0 && (target == null || unit.Position.X > target.Position.X)
                 && Vector2.DistanceSquared(unit.Position, Rider) <= 4.5f * 4.5f) target = unit;
         if (target == null) return;
-        Hit(target, 14, Source.Rider);
+        Hit(target, 14, Source.Rider, target.Position - Rider);
         Shots.Add(new(-1, Rider, target.Position, Gear.Repeater));
         _nextArrow = Tick + 13;
     }
@@ -371,7 +384,7 @@ public sealed partial class Siege
             if (gear == Gear.Repeater) length = along;
             else if (gear == Gear.Lance)
             {
-                Hit(unit, weapon.Damage + (Has(4) ? 6 : 0), Source.Shears);
+                Hit(unit, weapon.Damage + (Has(4) ? 6 : 0), Source.Shears, dir);
                 if (unit.BurnTicks > 0)
                 {
                     unit.BurnTicks = 0;
@@ -382,7 +395,7 @@ public sealed partial class Siege
             }
             else
             {
-                Hit(unit, weapon.Damage, Source.Wax);
+                Hit(unit, weapon.Damage, Source.Wax, dir);
                 if (unit.BurnTicks == 0) unit.BurnPulse = 15;
                 unit.BurnTicks = Has(8) ? 90 : 60;
             }
@@ -409,9 +422,10 @@ public sealed partial class Siege
         int jumps = sequence % (Has(1) ? 3 : 5) == 0 ? Has(3) ? 3 : 1 : 0;
         Span<int> visited = stackalloc int[3];
         Grunt first = target;
+        Vector2 from = Pads[pad];
         for (int i = 0; ; i++)
         {
-            Hit(target, target.Heavy && Has(2) ? damage * 2 : damage, Source.Type);
+            Hit(target, target.Heavy && Has(2) ? damage * 2 : damage, Source.Type, target.Position - from);
             if (i == jumps) break;
             int nearest = -1;
             float range = 1.4f * 1.4f;
@@ -427,6 +441,7 @@ public sealed partial class Siege
             if (nearest < 0) break;
             visited[i] = nearest;
             Shots.Add(new(pad, target.Position, Horde[nearest].Position, Gear.Repeater, true));
+            from = target.Position;
             target = Horde[nearest];
         }
     }

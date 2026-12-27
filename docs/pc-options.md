@@ -1,0 +1,50 @@
+# PC settings and playtest
+
+Open **Settings** on the cover or from pause. Choose a category, then drag a slider or use the left and right arrows. Changes apply across the three save files. A normal session saves device preferences in `options.json`. Quick play keeps changes in memory.
+
+## If the mouse feels too fast
+
+1. Open **Mouse → Board pointer** and select **Adjustable**. **System** is the default. The cover, pause menu and settings keep the desktop pointer in either mode.
+2. Start with both axes at **70%**. Move between two adjacent building sites. If you overshoot, lower both by five points and try again. Adjust one axis separately if vertical travel feels different. Each axis ranges from 25% to 200%.
+3. Aim a weapon and hold **Shift** while lining up the shot. The default precision speed is 40% of the selected sensitivity. At 70% sensitivity, 100 units of mouse travel move the pen 70 board pixels normally and 28 with Shift. The same motion covers the same fraction of the board at different window sizes.
+4. Change **Pointer size** from 75% to 200% for visibility. **Invert vertical axis** reverses up and down. Choose **System** to return to the desktop cursor while preserving the adjustments, or **Restore system pointer and defaults** to clear them.
+
+The [board pointer](../game/BoardPointer.cs) uses [unscaled mouse motion](https://docs.godotengine.org/en/stable/classes/class_inputeventmousemotion.html#class-inputeventmousemotion-property-screen-relative) on a 1280 × 720 logical board. Mouse DPI and desktop acceleration can make the two modes feel different at 100%. No setting changes Windows pointer speed.
+
+## Fine-tune a siege
+
+| Category | Try this |
+| --- | --- |
+| Game | Slow combat to 75% while learning the Seal. Disable floating kill counts or context hints to reduce clutter. Enable pause on focus loss if you switch windows during attacks. |
+| Sound | Lower combat effects while keeping alerts audible. **Soften attacks during alerts** briefly reduces weapon noise for breaches, Seal readiness and results. Background mute works independently of pause. |
+| Graphics | Start at 60 FPS. Show FPS during play when comparing settings. Vertical sync can also limit presentation. Adjust board brightness from 75% to 125% without changing menu brightness. Confirm a window or fullscreen change within 12 seconds to keep it. |
+| Rendering | Choose the 3D quality preset first. Then override resolution scale, cast shadows and anti-aliasing individually. Choosing another preset resets those three overrides to **Auto**. |
+| Impacts | Tune contact size, recoil and camera shake separately. Switch off particle trails to simplify firing paths. Impact size leaves damage, reach and Seal radius unchanged. |
+| Accessibility | Try larger text and high contrast. **Reduce motion** suppresses recoil and shake. Either **Reduce motion** or **Reduce flashes** disables particles and impact lights. High contrast also disables impact lights. |
+
+| Preset | 3D scale | Cast shadows | MSAA | Maximum particles |
+| --- | ---: | --- | --- | ---: |
+| Economy | 67% | Off | Off | 0 |
+| Balanced | 85% | Medium | 2× | 100 |
+| Fine | 100% | High | 4× | 315 |
+
+Economy also disables impact lights. The particle slider scales each preset's budget. Setting it to zero suppresses trails while weapon contacts remain visible. For a slower GPU, try lowering 3D scale before reducing the window size. The interface keeps its logical dimensions. Raising scale above 100% or choosing 8× MSAA can add substantial rendering work. Compare the [same crowded night](siege-metrics.md) before drawing performance conclusions.
+
+## Design references
+
+| Reference | Adapted here | Deferred |
+| --- | --- | --- |
+| [Fortnite PC controls and graphics](https://store.epicgames.com/news/fortnite-on-pc-best-settings-for-competitive-play-in-2026) | Independent axis sensitivity, 3D scale and an FPS readout | Input rebinding and a directional sound display |
+| [Red Dead Redemption 2 PC tuning](https://support.rockstargames.com/articles/4dhIZ7x25mF7gO4NEhlUO9/graphics-performance-tuning-in-red-dead-redemption-2-on-pc) | A broad quality choice followed by advanced overrides and a repeatable developer benchmark | Hardware-based automatic tuning and a benchmark button in Settings |
+| [Diablo IV accessibility](https://news.blizzard.com/en-us/article/23954932/combatting-demons-with-accessibility-in-diablo-iv) | Independent cursor and text sizing, adjustable sound groups | Fully remappable controls and per-event audio filters |
+| [The Last of Us Part I accessibility](https://blog.playstation.com/2022/08/26/the-last-of-us-part-i-full-list-of-accessibility-features/) | Adjustable shake intensity, high contrast and flash controls | Screen magnification and camera assistance |
+
+## Repeatable acceptance pass
+
+For a disposable rehearsal, the player accepts `-- --quick --pen` to try the adjustable pointer and `-- --quick --quiet` to test reduced motion with low flashes. For automated checks, `./dev.ps1 check` exercises the normal and reduced-effects replays headlessly.
+
+1. At 1280 × 720, set horizontal and vertical sensitivity to 50% and 100%. Aim Type, hold Shift, then cancel. Check that the nib, site highlight, firing preview and clicks agree. Reach the corners and open the workshop. Repeat at 1920 × 1080 and a different frame cap.
+2. Pause and switch windows during combat, then repeat with automatic pause disabled. Confirm the desktop pointer is available outside play. Refocusing must not stamp the Seal. Repeat while placing a weapon and verify that refocusing cannot commit it.
+3. Follow the [crossfire walkthrough](../README.md#checkpoints-and-preferences) through night three. Look for Type's square punch, crossed Shears cuts, Wax droplets and the Seal's open impression. Watch for light around the lamps and stamp. Check that a firing path through empty space leaves no contact mark.
+4. Repeat muted with particles at zero, reduced motion and reduced flashes. Check firing direction, distinct hit shapes, gate danger and Seal readiness without sound or bright effects. Compare the same inputs and upgrade choices for equal results.
+5. Check all seven categories in both languages with larger text, using the keyboard and mouse. Confirm disabled rows match the overrides above. Relaunch a normal session to check persistence. Let a display preview expire and verify the previous display returns.

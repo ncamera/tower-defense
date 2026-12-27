@@ -7,7 +7,7 @@ public partial class BreachWorld : Node3D
 {
     private sealed class Site
     {
-        public required MeshInstance3D Base, Weapon, Halo, Sails, LeftBlade, RightBlade;
+        public required MeshInstance3D Base, Weapon, Halo, Mechanism, LeftBlade, RightBlade;
         public Gear Built;
         public float Kick, Rise, Lift;
     }
@@ -15,6 +15,7 @@ public partial class BreachWorld : Node3D
     private readonly Site[] sites = new Site[Siege.Pads.Length];
     private readonly ArrayMesh[] buildings = new ArrayMesh[5];
     private readonly ArrayMesh[] platforms = new ArrayMesh[5];
+    private readonly ArrayMesh[] mechanisms = new ArrayMesh[5];
     private readonly ShaderMaterial surface = new(), sea = new(), terrain = new(), crowd = new();
     private DirectionalLight3D sun = null!;
     private ArrayMesh vacant = null!, calmLamp = null!, warningLamp = null!;
@@ -22,10 +23,15 @@ public partial class BreachWorld : Node3D
     private MultiMesh grunts = null!, giants = null!;
     private MeshInstance3D eye = null!, mount = null!, aura = null!, locator = null!;
     private Point lastRider;
-    private float dusk, time, riderAngle = Mathf.Pi, step, flight;
+    private float dusk, time, riderAngle = Mathf.Pi, step, flight, wingKick;
+    private float lastBrightness, lastRecoil;
+    private Vector4 sealPool, burstPool, waxPool;
     private bool lastContrast, lastWarning, lastReduced, lastLowFlash;
     public bool LowFlash { get; set; }
     public bool HighContrast { get; set; }
+    public bool ImpactLights { get; set; } = true;
+    public float Recoil { get; set; } = 1;
+    public float Brightness { get; set; } = 1;
     public int ShadowSize { get; private set; }
     private int lastTick = -1;
     private Siege? lastSiege;
@@ -83,7 +89,9 @@ public partial class BreachWorld : Node3D
         var leftBlade = BreachPieces.Blade(-1);
         var rightBlade = BreachPieces.Blade(1);
         var halo = BreachPieces.Halo(1.09f);
-        var sails = BreachPieces.Sails();
+        mechanisms[(int)Gear.Mill] = BreachPieces.Sails();
+        mechanisms[(int)Gear.Repeater] = BreachPieces.Striker();
+        mechanisms[(int)Gear.Flame] = BreachPieces.Candles();
         for (int i = 1; i < buildings.Length; i++) buildings[i] = BreachPieces.Building((Gear)i);
         for (int i = 0; i < sites.Length; i++)
         {
@@ -91,10 +99,12 @@ public partial class BreachWorld : Node3D
             var site = sites[i] = new Site
             {
                 Base = Model(platforms[0], p), Weapon = Model(buildings[1], p), Halo = Model(halo, p),
-                Sails = Model(sails, p + Up * 1.34f), LeftBlade = Model(leftBlade, p), RightBlade = Model(rightBlade, p)
+                Mechanism = new MeshInstance3D { MaterialOverride = surface },
+                LeftBlade = Model(leftBlade, p), RightBlade = Model(rightBlade, p)
             };
+            site.Weapon.AddChild(site.Mechanism);
             site.LeftBlade.Visible = site.RightBlade.Visible = false;
-            site.Weapon.Visible = site.Halo.Visible = site.Sails.Visible = false;
+            site.Weapon.Visible = site.Halo.Visible = site.Mechanism.Visible = false;
         }
         grunts = Battalion(false);
         giants = Battalion(true);
@@ -123,11 +133,10 @@ public partial class BreachWorld : Node3D
         Light(0);
     }
 
-    public void Quality(int level)
+    public void Quality(int level, int shadowLevel)
     {
-        // The whole play area fits one orthographic shadow map. Disabling
-        // shadows on Economy preserves the key light and its carved bevels.
-        int size = level switch { 0 => 0, 1 => 2048, _ => 4096 };
+        // The whole play area fits one independently adjustable orthographic map.
+        int size = shadowLevel switch { 0 => 0, 1 => 2048, _ => 4096 };
         sun.ShadowEnabled = size > 0;
         if (ShadowSize != size || size == 0)
             RenderingServer.DirectionalShadowAtlasSetSize(Mathf.Max(size, 512), true);
@@ -139,15 +148,42 @@ public partial class BreachWorld : Node3D
     private void Light(float shade)
     {
         dusk = shade;
+        sun.LightColor = new Color(1f, .99f, .96f).Lerp(new Color(.91f, .96f, 1f), dusk);
         surface.SetShaderParameter("dusk", shade);
         terrain.SetShaderParameter("dusk", shade);
+        crowd.SetShaderParameter("dusk", shade);
         sea.SetShaderParameter("dusk", shade);
+    }
+
+    // One independent slot per source keeps overlapping Wax volleys from erasing
+    // the Seal. XY is the board point, Z the inverse squared radius and W the life.
+    public void Pulse(Point position, bool seal)
+    {
+        if (seal) sealPool = new(position.X, position.Y, .067f, 1);
+        else burstPool = new(position.X, position.Y, .21f, 1);
+    }
+
+    private static bool UpdatePool(ref Vector4 pool, float duration, float dt, bool clear)
+    {
+        if (pool.W <= 0) return false;
+        pool.W = clear ? 0 : Mathf.Max(0, pool.W - dt / duration);
+        return true;
     }
 
     public void Fire(Volley shot)
     {
-        if (shot.Pad >= 0) sites[shot.Pad].Kick = 1;
-        else riderAngle = -Mathf.Atan2(shot.To.Y - shot.From.Y, shot.To.X - shot.From.X);
+        if (shot.Pad < 0)
+        {
+            riderAngle = -Mathf.Atan2(shot.To.Y - shot.From.Y, shot.To.X - shot.From.X);
+            wingKick = 1;
+            return;
+        }
+        sites[shot.Pad].Kick = 1;
+        if (shot.Kind == Gear.Flame)
+        {
+            var mouth = Point.Lerp(shot.From, shot.To, .23f);
+            waxPool = new(mouth.X, mouth.Y, .24f, 1);
+        }
     }
 
     public void Display(Siege s, int hoverPad, int aimPad, float previewAngle, Gear previewGear, bool reduced, float dt)
@@ -157,9 +193,19 @@ public partial class BreachWorld : Node3D
         {
             lastRider = s.Rider;
             riderAngle = Mathf.Pi;
-            step = flight = 0;
+            step = flight = wingKick = 0;
             lastSiege = s;
         }
+        if (Brightness != lastBrightness)
+        {
+            lastBrightness = Brightness;
+            sun.LightEnergy = Brightness;
+            sea.SetShaderParameter("brightness", Brightness);
+        }
+        bool clear = reset || reduced || LowFlash || HighContrast || !ImpactLights || s.Phase != Stage.Night;
+        if (UpdatePool(ref sealPool, .46f, dt, clear)) terrain.SetShaderParameter("seal_pool", sealPool);
+        if (UpdatePool(ref burstPool, .26f, dt, clear)) terrain.SetShaderParameter("burst_pool", burstPool);
+        if (UpdatePool(ref waxPool, .21f, dt, clear)) terrain.SetShaderParameter("wax_pool", waxPool);
         if (reset || HighContrast != lastContrast)
         {
             lastContrast = HighContrast;
@@ -176,9 +222,10 @@ public partial class BreachWorld : Node3D
         eye.Scale = new(1, 1, 1 - .96f * blink);
         float night = s.Phase == Stage.Day ? 0 : 1;
         if (dusk != night) Light(reset || reduced ? night : Mathf.MoveToward(dusk, night, dt * 1.45f));
-        if (reset || lastTick != s.Tick || lastReduced != reduced || lastLowFlash != LowFlash)
+        if (reset || lastTick != s.Tick || lastReduced != reduced || lastLowFlash != LowFlash || lastRecoil != Recoil)
         {
             Upload(s, reduced);
+            lastRecoil = Recoil;
             lastTick = s.Tick;
             lastReduced = reduced;
             lastLowFlash = LowFlash;
@@ -200,12 +247,14 @@ public partial class BreachWorld : Node3D
         flight = Mathf.MoveToward(flight, 0, dt * 3.5f);
         lastRider = s.Rider;
         aura.Position = At(s.Rider);
-        float wing = reduced ? 0 : Mathf.Sin(time * 3) * .09f + flight * Mathf.Sin(step) * .49f;
+        wingKick = reduced ? 0 : Mathf.Max(0, wingKick - dt * 5);
+        float pull = wingKick * wingKick * Recoil;
+        float wing = reduced ? 0 : Mathf.Sin(time * 3) * .09f + flight * Mathf.Sin(step) * .49f - pull * .63f;
         leftWing.Rotation = Right * wing;
         rightWing.Rotation = Left * wing;
         mount.Position = aura.Position + Up * (.06f + (reduced ? 0 : .13f * flight + Mathf.Sin(step + time * 3) * .043f));
         locator.Position = mount.Position + Up * 2.29f;
-        mount.Rotation = Up * riderAngle;
+        mount.Rotation = Up * riderAngle + Back * (pull * .18f);
         for (int i = 0; i < sites.Length; i++)
         {
             Site site = sites[i];
@@ -222,7 +271,7 @@ public partial class BreachWorld : Node3D
             site.Base.Position = At(Siege.Pads[i]) + Up * site.Lift;
             site.Base.Visible = kind != Gear.Empty || s.Phase == Stage.Day;
             site.Weapon.Visible = kind != Gear.Empty;
-            site.Sails.Visible = kind == Gear.Mill;
+            site.Mechanism.Visible = mechanisms[(int)kind] != null;
             site.LeftBlade.Visible = site.RightBlade.Visible = kind == Gear.Lance;
             int rank = kind is Gear.Empty or Gear.Mill ? 0 :
                 System.Numerics.BitOperations.PopCount((uint)(s.Plates >> (4 * ((int)kind - 1))) & 15u);
@@ -230,23 +279,46 @@ public partial class BreachWorld : Node3D
             if (site.Base.Mesh != platform) site.Base.Mesh = platform;
             if (kind == Gear.Empty) continue;
             site.Weapon.Position = site.LeftBlade.Position = site.RightBlade.Position = site.Base.Position;
-            site.Sails.Position = site.Base.Position + Up * 1.34f;
             if (site.Weapon.Mesh != buildings[(int)kind]) site.Weapon.Mesh = buildings[(int)kind];
             float angle = aiming ? previewAngle : s.Facing(i);
             site.Weapon.Rotation = Down * angle;
-            site.Kick = reduced ? 0 : Mathf.Max(0, site.Kick - dt * (kind == Gear.Lance ? 5.2f : 9));
+            float duration = kind switch { Gear.Lance => .33f, Gear.Flame => .23f, _ => .1f };
+            site.Kick = reduced || s.Phase != Stage.Night ? 0 : Mathf.Max(0, site.Kick - dt / duration);
             site.Rise = reduced ? 0 : Mathf.Max(0, site.Rise - dt * 4.2f);
             float size = 1 - .43f * Mathf.Cos(site.Rise * Mathf.Tau) * site.Rise * site.Rise;
-            float bounce = kind == Gear.Flame ? .105f * site.Kick : 0;
-            site.Weapon.Scale = new(1 - site.Kick * .23f, size + bounce, 1);
+            site.Weapon.Scale = new(1, size, 1);
+            float kick = site.Kick * site.Kick * Recoil;
             if (kind == Gear.Lance)
             {
-                float snip = .23f * Mathf.SmoothStep(0, .8f, site.Kick);
+                // Hold the crossing briefly, then spring open past the rest angle.
+                float snip = Recoil * (.305f * Mathf.SmoothStep(.44f, .87f, site.Kick)
+                    - .058f * Mathf.Sin(Mathf.Pi * Mathf.Min(1, site.Kick / .44f)));
                 site.LeftBlade.Rotation = Down * (angle - snip);
                 site.RightBlade.Rotation = Down * (angle + snip);
                 site.LeftBlade.Scale = site.RightBlade.Scale = new(1, size, 1);
             }
-            if (site.Sails.Visible) site.Sails.Rotation = Down * time * 1.23f;
+            else
+            {
+                var part = site.Mechanism;
+                if (part.Mesh != mechanisms[(int)kind]) part.Mesh = mechanisms[(int)kind];
+                float height = kind switch { Gear.Mill => 1.34f, Gear.Flame => .8f, _ => 1.03f };
+                part.Position = Up * height;
+                part.Scale = One;
+                part.Rotation = Zero;
+                if (kind == Gear.Mill) part.Rotation = Down * time * 1.23f;
+                if (kind == Gear.Repeater)
+                {
+                    // The hammer slides inside its sleeve. Only the moving head recoils.
+                    part.Position += Left * (.49f * kick * Mathf.Cos((1 - site.Kick) * 3.9f));
+                }
+                if (kind == Gear.Flame)
+                {
+                    float flex = kick * Mathf.Cos((1 - site.Kick) * 5.5f);
+                    float flicker = reduced ? 0 : .038f * Mathf.Sin(time * 7 + i * 3);
+                    part.Scale = new(1 + .10f * flex, 1 - .29f * flex + flicker, 1 + .10f * flex);
+                    part.Rotation = Back * (.28f * flex + flicker);
+                }
+            }
         }
     }
 
@@ -266,9 +338,15 @@ public partial class BreachWorld : Node3D
             p.Y = .08f + .11f * Mathf.Clamp(-p.X - 11.4f, 0, 1) + .051f * Mathf.Abs(beat);
             float yaw = .37f * Mathf.Cos(p.X * .33f);
             var basis = new Basis(Up, yaw + .13f * beat) * new Basis(Right, beat * .17f);
+            float hit = unit.HitTicks / 5f;
+            if (!reduced && hit > 0)
+            {
+                float stagger = hit * hit * Recoil * (unit.Heavy ? .65f : 1);
+                basis *= new Basis(Back, .37f * stagger);
+                basis = basis.Scaled(new(1 + .14f * stagger, 1 - .27f * stagger, 1 + .13f * stagger));
+            }
             if (unit.Heavy) basis = basis.Scaled(One * 1.52f);
             mesh.SetInstanceTransform(index, new Transform3D(basis, p));
-            float hit = unit.HitTicks / 5f;
             mesh.SetInstanceCustomData(index, new Color(LowFlash ? hit * .19f : hit, seed,
                 unit.BurnTicks > 0 ? .88f : 0, reduced ? 0 : beat));
         }

@@ -40,7 +40,7 @@ public partial class Cinderwatch
             ShowPage(Page.Display);
             return;
         }
-        if (pose is "menu" or "settings" or "saves" or "help" or "graphics" or "access" or "audio")
+        if (pose is "menu" or "settings" or "saves" or "help" or "graphics" or "access" or "audio" or "mouse" or "render" or "impact")
         {
             if (pose == "saves")
             {
@@ -49,8 +49,10 @@ public partial class Cinderwatch
                 profile.Embers = 1234;
             }
             parent = Page.Cover;
-            tab = pose switch { "graphics"=>2, "access"=>3, "audio"=>1, _=>0 };
-            ShowPage(pose switch { "menu"=>Page.Cover,"saves"=>Page.Saves,"help"=>Page.Help,_=>Page.Options });
+            tab = pose switch { "graphics"=>DisplayTab, "access"=>AccessTab, "audio"=>SoundTab, "mouse"=>MouseTab,
+                "render"=>RenderTab, "impact"=>ImpactTab, _=>GameTab };
+            if (tab == MouseTab) prefs.CustomPointer = true;
+            ShowPage(pose switch { "menu"=>Page.Cover,"saves"=>Page.Saves,"help"=>Page.Help,_=>Page.Options },tab);
             return;
         }
         if (pose == "book")
@@ -157,8 +159,8 @@ public partial class Cinderwatch
         if (reel)
         {
             if (frame == -230) { Child(Page.Options); sound.Play(Cue.Page); }
-            if (frame == -165) { tab = 2; ShowPage(Page.Options,2); sound.Play(Cue.Select); }
-            if (frame == -90) { tab = 3; ShowPage(Page.Options,3); sound.Play(Cue.Select); }
+            if (frame == -165) { tab = MouseTab; prefs.CustomPointer = true; ShowPage(Page.Options,tab); sound.Play(Cue.Select); }
+            if (frame == -90) { tab = ImpactTab; ShowPage(Page.Options,tab); sound.Play(Cue.Select); }
             if (frame == 0) { ShowPage(Page.Closed); sound.Play(Cue.Page); }
             if (frame < 0) return;
             if (frame == 24) Click(new(450,108), false);
@@ -190,7 +192,7 @@ public partial class Cinderwatch
         if (frame == 13 && pose is not ("danger" or "aim"))
         {
             Vec p = new(-5,1);
-            if (game.Strike(p)) { fx.Strike(p); fx.Refund(game.StrikeTicks - game.StrikeLeft); }
+            if (game.Strike(p)) { StampEffects(p); fx.Refund(game.StrikeTicks - game.StrikeLeft); }
         }
         Advance(Vec.Zero);
     }
@@ -222,9 +224,12 @@ public partial class Cinderwatch
         {
             case 2:
                 CheckStudio();
+                bool startingMotionLimit = prefs.Reduced;
                 Command(6);
                 Command(7);
-                Check(prefs.Muted && prefs.Reduced, "Accessibility controls");
+                Check(prefs.Muted && prefs.Reduced != startingMotionLimit, "Accessibility controls");
+                Command(7);
+                Check(prefs.Reduced == startingMotionLimit, "Restore motion preference");
                 Click(new(1020,45), false);
                 Command(5);
                 Check(hud.Book && game.Phase == Stage.Day, "Workshop blocks launch");
@@ -245,6 +250,10 @@ public partial class Cinderwatch
                 for (int i = 0; i < 310; i++) game.Step(Vec.Zero);
                 break;
             case 3:
+                meter.Visible = true;
+                Click(new(1200,95),false);
+                Check(game.StrikeLeft == 0,"FPS panel blocks Seal");
+                meter.Visible = false;
                 Click(fx.Point(new Vec(-4, 1)), false);
                 Check(game.StrikeLeft > 0, "Strike");
                 ToggleStage();
@@ -304,6 +313,7 @@ public partial class Cinderwatch
     private void CheckStudio()
     {
         Words.VerifyResources();
+        BoardPointer.Verify();
         studio.VerifyGuideLayout();
         hud.VerifyPlateLayout();
         static void Require(bool condition,string label)
@@ -357,6 +367,7 @@ public partial class Cinderwatch
                 Words.T("menu.display.seconds_one",count) : Words.T("menu.display.seconds_other",count)),"Countdown");
         studio.Navigate(Key.Left,false);
         Require(Words.T("menu.action.settings") == previousTitle,"Restore language");
+        CheckOptions();
         int width = prefs.Resolution;
         bool mode = prefs.Fullscreen;
         PreviewDisplay(true,1);
@@ -368,6 +379,68 @@ public partial class Cinderwatch
         LoadSlot(0,true);
         Require(game.Gold == 180,"New run resets layout");
         Require(Words.Missing.Count == 0,"Missing translation");
+    }
+
+    // Drive the menu through its public input surface on a disposable profile.
+    private void CheckOptions()
+    {
+        static void Require(bool ok,string label)
+        {
+            if (!ok) throw new InvalidOperationException(label);
+        }
+        var original = prefs;
+        prefs = new Preferences { Spanish = original.Spanish, Large = original.Large, Contrast = false };
+        ApplyPreferences();
+        void SelectTab(int index)
+        {
+            ShowPage(Page.Options,index);
+            studio.Navigate(Key.Enter,false);
+            Require(tab == index && studio.Focus == Sections.Length,"First active option");
+        }
+        for(int i=0;i<Sections.Length;i++) SelectTab(i);
+        SelectTab(MouseTab);
+        studio.Navigate(Key.Right,false);
+        Require(prefs.CustomPointer && !pointer.Visible,"Adjustable mode stays released in options");
+        studio.Navigate(Key.Down,false);
+        studio.Navigate(Key.Left,false);
+        Require(prefs.SensitivityX == 65 && prefs.SensitivityY == 70,"Independent sensitivity");
+        studio.Press(new(1031,276));
+        preferencesFailed = true;
+        FinishSlider();
+        Require(studio.HasStatus,"Slider save failure visible");
+        preferencesFailed = false;
+        FinishSlider();
+        Require(!studio.HasStatus,"Slider save warning clears after retry");
+        Require(prefs.SensitivityX == 200,"Pointer slider maximum");
+        studio.Press(new(645,556));
+        Require(!prefs.CustomPointer && prefs.SensitivityX == 70,"Pointer reset");
+        SelectTab(RenderTab);
+        studio.Navigate(Key.Down,false);
+        studio.Navigate(Key.Right,false);
+        studio.Navigate(Key.Down,false);
+        studio.Navigate(Key.Right,false);
+        studio.Navigate(Key.Down,false);
+        studio.Navigate(Key.Right,false);
+        Require(world.ShadowSize == 0 && GetViewport().Msaa3D == Viewport.Msaa.Disabled &&
+            Mathf.IsEqualApprox(GetViewport().Scaling3DScale,.5f),"Manual graphics overrides");
+        SelectTab(RenderTab);
+        studio.Navigate(Key.Right,false);
+        Require(prefs.Quality == 2 && world.ShadowSize == 4096 && GetViewport().Msaa3D == Viewport.Msaa.Msaa4X &&
+            Mathf.IsEqualApprox(GetViewport().Scaling3DScale,1) && fx.ParticleLimit == 315 && world.ImpactLights,
+            "Fine preset resets overrides");
+        prefs.LowFlash = true;
+        ApplyPreferences();
+        Require(!world.ImpactLights && !fx.Trails && fx.ParticleLimit == 0,"Low flash overrides");
+        prefs.LowFlash = false;
+        prefs.Reduced = true;
+        prefs.Alerts = 15;
+        prefs.Duck = false;
+        ApplyPreferences();
+        Require(!world.ImpactLights && !fx.Trails && world.Recoil == 0 && fx.ParticleLimit == 0,"Reduced motion overrides");
+        Require(sound.Alerts == 15 && !sound.Duck,"Independent alerts");
+        prefs = original;
+        ApplyPreferences();
+        SelectTab(GameTab);
     }
 
     // Exercise the actual desktop window. Never touch player preferences.
@@ -383,8 +456,8 @@ public partial class Cinderwatch
             case 3:
                 ShowPage(Page.Cover);
                 Child(Page.Options);
-                tab=2;
-                ShowPage(Page.Options,5);
+                tab=DisplayTab;
+                ShowPage(Page.Options,Sections.Length+1);
                 PreviewDisplay(false,-1);
                 break;
             case 18:
@@ -473,12 +546,23 @@ public partial class Cinderwatch
             using (latest)
                 if (current.Run == null || Siege.Restore(current.Run).Edition != 2 || current.Embers != 7 || !current.Reduced)
                     throw new InvalidOperationException("Checkpoint did not survive reload.");
-            var test = new Preferences { Spanish=true, Large=true, Quality=0, Speed=1, Combat=25 };
+            var test = new Preferences { Spanish=true, Large=true, Quality=0, Speed=1, Combat=25,
+                CustomPointer=true, SensitivityX=45, SensitivityY=65, Precision=35, InvertY=true, CursorSize=125,
+                RenderScale=75, ShadowLevel=1, Antialiasing=2, Recoil=50, Alerts=35, ImpactLights=false };
             using var writer = Preferences.OpenLease(file+".prefs");
             using var otherWriter = Preferences.OpenLease(file+".prefs");
+            System.IO.File.WriteAllText(file+".prefs","""{"Master":55,"Quality":0,"Combat":0,"Interface":0}""");
+            if (Preferences.Load(file+".prefs",current,out bool legacyOk) is not
+                { Master:55, Combat:0, Interface:0, Alerts:0, CustomPointer:false, SensitivityX:70, ShadowLevel:-1 } || !legacyOk)
+                throw new InvalidOperationException("Legacy preferences lost defaults.");
+            System.IO.File.WriteAllText(file+".prefs","""{"SensitivityY":0}""");
+            Preferences.Load(file+".prefs",current,out bool unsafeInput);
+            if (unsafeInput) throw new InvalidOperationException("Unusable pointer speed accepted.");
             if (otherWriter != null || test.Store(file+".prefs",otherWriter) || !test.Store(file+".prefs",writer) ||
                 Preferences.Load(file+".prefs",current,out bool writable)
-                is not { Spanish:true, Large:true, Quality:0, Speed:1, Combat:25 } || !writable)
+                is not { Spanish:true, Large:true, Quality:0, Speed:1, Combat:25,
+                    CustomPointer:true, SensitivityX:45, SensitivityY:65, Precision:35, InvertY:true, CursorSize:125,
+                    RenderScale:75, ShadowLevel:1, Antialiasing:2, Recoil:50, Alerts:35, ImpactLights:false } || !writable)
                 throw new InvalidOperationException("Settings did not survive reload.");
         }
         finally

@@ -1,5 +1,7 @@
 #Requires -Version 7.2
-param([int]$Repeats=3, [string]$Resolution='1920x1080')
+param([int]$Repeats=3, [string]$Resolution='1920x1080', [ValidateRange(-1,63)][int]$Screen=-1)
+$screenArgs = @()
+if ($Screen -ge 0) { $screenArgs = @('--screen', "$Screen") }
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $player = Join-Path $root 'out/windows/Outpost.console.exe'
@@ -8,7 +10,7 @@ $results = @()
 foreach ($run in 1..$Repeats) {
     foreach ($quality in 0..2) {
         $level = ($quality+$run-1)%3
-        $log = & $player --resolution $Resolution --disable-vsync --quit-after 900 -- --measure-siege $level 0 2>&1
+        $log = & $player @screenArgs --resolution $Resolution --disable-vsync --quit-after 900 -- --measure-siege $level 0 2>&1
         $line = $log | Where-Object { $_ -match '^SIEGE_METRICS ' }
         if ($LASTEXITCODE -ne 0 -or !$line -or $log -match 'ERROR:|Unhandled exception') { throw ($log -join "`n") }
         $sample = $line.Substring(14) | ConvertFrom-Json
@@ -17,7 +19,7 @@ foreach ($run in 1..$Repeats) {
     }
 }
 foreach ($cap in 60,120) {
-    $log = & $player --resolution $Resolution --disable-vsync --quit-after 900 -- --measure-siege 1 $cap 2>&1
+    $log = & $player @screenArgs --resolution $Resolution --disable-vsync --quit-after 900 -- --measure-siege 1 $cap 2>&1
     $line = $log | Where-Object { $_ -match '^SIEGE_METRICS ' }
     if ($LASTEXITCODE -ne 0 -or !$line -or $log -match 'ERROR:|Unhandled exception') { throw ($log -join "`n") }
     $results += $line.Substring(14) | ConvertFrom-Json

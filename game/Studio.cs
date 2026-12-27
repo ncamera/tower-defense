@@ -8,11 +8,13 @@ internal enum RowStyle { Link, Primary, Slot, Tab, Option, Return, Danger }
 
 internal partial class Studio : Control
 {
-    private sealed record Row(Rect2 Box, string Label, string Value, RowStyle Style, Action<int>? Act, int Bar);
+    private sealed record Row(Rect2 Box, string Label, string Value, RowStyle Style, Action<int>? Act, int Bar,
+        Action<float>? Slide);
     private readonly List<Row> rows = new();
     private Page page;
     private int focused, hovered = -1, section;
     private bool pointer;
+    private int dragging = -1;
     private float clock;
     private Preferences prefs = null!;
     private string title = "", subtitle = "", status = "";
@@ -33,6 +35,9 @@ internal partial class Studio : Control
     }
 
     public int Focus => focused;
+    internal bool HasStatus => status.Length != 0;
+    public bool PreviewPen { get; set; }
+    public bool Dragging => dragging >= 0;
     public void Begin(Page next, Preferences settings, string heading, string info, int tab)
     {
         page = next;
@@ -46,8 +51,9 @@ internal partial class Studio : Control
         Visible = next != Page.Closed;
     }
 
-    public void Add(Rect2 box, string label, Action<int>? onPress, RowStyle style = RowStyle.Link, string value = "", int bar = -1)
-        => rows.Add(new(box, label, value, style, onPress, bar));
+    public void Add(Rect2 box, string label, Action<int>? onPress, RowStyle style = RowStyle.Link,
+        string value = "", int bar = -1, Action<float>? slide = null)
+        => rows.Add(new(box, label, value, style, onPress, bar, slide));
 
     public void End(int index, string note)
     {
@@ -71,6 +77,11 @@ internal partial class Studio : Control
 
     public bool Hover(Vector2 pos)
     {
+        if (dragging >= 0)
+        {
+            if (Input.IsMouseButtonPressed(MouseButton.Left)) { Drag(pos.X); return false; }
+            EndDrag();
+        }
         int id = Hit(pos);
         bool changed = id != hovered || !pointer;
         pointer = true;
@@ -79,6 +90,15 @@ internal partial class Studio : Control
         return changed && id >= 0;
     }
     public bool ActiveAt(Vector2 pos) => Hit(pos) >= 0;
+
+    public void EndDrag() => dragging = -1;
+    private void Drag(float x)
+    {
+        if ((uint)dragging >= rows.Count) { EndDrag(); return; }
+        Row row = rows[dragging];
+        float ratio = Math.Clamp((x - row.Box.End.X + 234) / 116f,0,1);
+        row.Slide?.Invoke(ratio);
+    }
 
     private void Move(int step)
     {
@@ -92,10 +112,17 @@ internal partial class Studio : Control
 
     public bool Press(Vector2 pos)
     {
+        EndDrag();
         int id = Hit(pos);
         if (id < 0) return false;
         focused = id;
         Row row = rows[id];
+        if (row.Slide != null && pos.X >= row.Box.End.X - 245 && pos.X <= row.Box.End.X - 107)
+        {
+            dragging = id;
+            Drag(pos.X);
+            return true;
+        }
         int step = row.Style == RowStyle.Option && pos.X < row.Box.End.X - 140 ? -1 : 1;
         row.Act!(step);
         return true;
@@ -103,6 +130,7 @@ internal partial class Studio : Control
 
     public bool Navigate(Key key, bool reverse)
     {
+        EndDrag();
         if (key is not (Key.Up or Key.Down or Key.Left or Key.Right or Key.Tab or
             Key.Enter or Key.KpEnter or Key.Space)) return false;
         bool restoreFocus = pointer && key is Key.Enter or Key.KpEnter or Key.Space;
@@ -181,10 +209,13 @@ internal partial class Studio : Control
             Text(x+16,y+7,r.Label,19,text,w-308);
             if (r.Bar >= 0)
             {
-                DrawRect(new(right-230,y-4,106,8),Edge);
-                DrawRect(new(right-230,y-4,1.06f*r.Bar,8),Blue);
+                float handle = right-234 + 1.16f*r.Bar;
+                DrawRect(new(right-234,y-3,116,6),Edge);
+                DrawRect(new(right-234,y-3,1.16f*r.Bar,6),Blue);
+                DrawRect(new(handle-5,y-10,10,20),Type);
+                DrawRect(new(handle-3,y-8,6,16),hot ? Gold : Cream);
             }
-            float left = right - (r.Bar >= 0 ? 113 : 248);
+            float left = right - (r.Bar >= 0 ? 106 : 248);
             Text(left,y+7,r.Value,18,active ? Blue : Smoke,right-44-left,strong,HorizontalAlignment.Center);
             if (active)
             {
@@ -220,6 +251,17 @@ internal partial class Studio : Control
             Panel(new(x,top,w,720-2*top),Sheet);
             Line(x+34,top+99,x+w-34,top+99,Edge,2);
             Text(x+38,top+66,title,48,Type,w-95,display);
+            if (page == Page.Options && PreviewPen)
+            {
+                DrawRect(new(912,top+6,100,88),Cream);
+                DrawRect(new(1012,top+6,126,88),Blue);
+                var scale = Vector2.One * (prefs.CursorSize / 100f);
+                DrawSetTransform(new(949,top+50+8*scale.Y),0,scale);
+                BoardPointer.DrawPen(this,false);
+                DrawSetTransform(new(1075,top+50),0,scale);
+                BoardPointer.DrawPen(this,true);
+                DrawSetTransform(Vector2.Zero);
+            }
             if (page is Page.Confirm or Page.Display)
                 DrawMultilineString(body,new(x+40,top+142),subtitle,HorizontalAlignment.Left,w-80,
                     prefs.Large ? 22 : 19,4,Type);

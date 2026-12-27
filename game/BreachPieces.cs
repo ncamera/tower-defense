@@ -34,6 +34,9 @@ internal static class BreachPieces
     public static ArrayMesh Platform(int rank, bool vacant = false)
     {
         var m = new BreachMesh();
+        // Two offset impressions anchor the foot even without a shadow atlas.
+        m.Disc(new(.105f,.036f,.082f), 1.095f, "1a3040", 24);
+        m.Disc(new(.065f,.039f,.052f), 1.045f, "0d1826", 24);
         if (vacant)
         {
             m.Spire(Zero, .92f, .95f, .115f, Ink, 24);
@@ -96,10 +99,7 @@ internal static class BreachPieces
                 break;
             case Gear.Repeater:
                 m.Box(head - Right * .19f, new(1.13f,.52f,.89f), Blue);
-                m.Box(head + new Vector3(.52f,.05f,0), new(1.39f,.22f,.26f), Gold);
-                m.Box(head + Right * 1.12f, new(.41f,.58f,.84f), Ink);
-                m.Box(head + Right * 1.26f, new(.22f,.65f,.9f), Red);
-                m.Box(head + new Vector3(1.26f,.34f,0), new(.14f,.05f,.72f), Gold);
+                m.Box(head + new Vector3(.35f,.05f,0), new(.38f,.36f,.45f), Ink);
                 m.Box(head + new Vector3(-.15f,.32f,0), new(.84f,.17f,.82f), Stock);
                 m.Box(head + new Vector3(-.15f,.42f,0), new(.57f,.04f,.13f), Ink);
                 m.Box(head + new Vector3(.08f,.42f,0), new(.13f,.04f,.57f), Ink);
@@ -111,17 +111,35 @@ internal static class BreachPieces
             case Gear.Flame:
                 m.Cut(head, head + Right * 1.45f, .98f, Red);
                 m.Cut(head + Up * .02f, head + Right * 1.21f + Up * .02f, .47f, Gold);
-                for (int i = -1; i <= 1; i++)
-                {
-                    var p = new Vector3(i == 0 ? .17f : -.27f,.8f,i * .39f);
-                    float h = i == 0 ? .63f : .93f;
-                    m.Spire(p, .24f, .22f, h, Red);
-                    m.Spire(p + Up * (h-.1f), .25f, .24f, .14f, Stock);
-                    m.Spire(p + Up * (h+.04f), .15f, .18f, .16f, Gold);
-                    m.Spire(p + Up * (h+.2f), .18f, 0, .43f, "+ef8933");
-                    m.Disc(p + Up * (h+.54f), .073f, Stock, 6);
-                }
                 break;
+        }
+        return m.Bake();
+    }
+
+    public static ArrayMesh Striker()
+    {
+        var m = new BreachMesh();
+        m.Box(new(.52f,.05f,0), new(1.39f,.22f,.26f), Gold);
+        m.Box(Right * 1.12f, new(.41f,.58f,.84f), Ink);
+        m.Box(Right * 1.26f, new(.22f,.65f,.9f), Red);
+        m.Box(new(1.26f,.34f,0), new(.14f,.05f,.72f), Gold);
+        for (int i = 0; i < 3; i++)
+            m.Box(new(.58f + .14f * i,.17f,0), new(.062f,.045f,.28f), Ink);
+        return m.Bake();
+    }
+
+    public static ArrayMesh Candles()
+    {
+        var m = new BreachMesh();
+        for (int i = -1; i <= 1; i++)
+        {
+            var p = new Vector3(i == 0 ? .17f : -.27f, 0, i * .39f);
+            float h = i == 0 ? .63f : .93f;
+            m.Spire(p, .24f, .22f, h, Red);
+            m.Spire(p + Up * (h-.1f), .25f, .24f, .14f, Stock);
+            m.Spire(p + Up * (h+.04f), .15f, .18f, .16f, Gold);
+            m.Spire(p + Up * (h+.2f), .18f, 0, .43f, "+ef8933");
+            m.Disc(p + Up * (h+.54f), .073f, Stock, 6);
         }
         return m.Bake();
     }

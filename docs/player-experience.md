@@ -31,12 +31,7 @@ Two readouts guide the next decision.
 
 ## Device options and limits
 
-| Category | What to try | What to verify |
-| --- | --- | --- |
-| Game | Combat speed from 50% to 150%, focus-loss pause, initial sweeping aim, hints and language | A slower pace gives more real time to react. Returning from another window must never spend a Seal or change an aim. |
-| Sound | Mute, master, combat effects, interface and alerts | With one group at zero, test a shot and a menu interaction separately. There is no music or dialogue track in this build. |
-| Graphics | Windowed size, fullscreen, 3D quality, vertical sync, frame limit and particles | Fullscreen follows the monitor. Try a window change without confirming it, then confirm a second change. Check the displayed image, mouse alignment and restore behavior after relaunch. |
-| Accessibility | Larger text, high contrast, reduced motion, camera shake and reduced flashes | Test these independently and together. Reduced motion overrides shake and suppresses decorative particles. A lower flash setting alone cannot establish photosensitivity safety. |
+Follow the [PC settings and playtest guide](pc-options.md) for the seven categories, dependencies and mouse calibration. Use a temporary session to test extreme input settings. Switching back to the game must never spend a Seal or commit a placement.
 
 Separate volume groups follow [XAG 105](https://learn.microsoft.com/en-us/xbox/accessibility/xbox-accessibility-guidelines/105). The options for background motion and camera impulses address [XAG 117](https://learn.microsoft.com/en-us/xbox/accessibility/xbox-accessibility-guidelines/117). Validate actual rendered glyphs at the smallest supported window and at 1080p, including the longest plate effects. Follow [XAG 101 for text measurement](https://learn.microsoft.com/en-us/xbox/accessibility/xbox-accessibility-guidelines/101) and target at least 4.5:1 against the local background for essential ordinary text and 3:1 for large elements per [XAG 102](https://learn.microsoft.com/en-us/xbox/accessibility/xbox-accessibility-guidelines/102). These targets still need an accessibility audit.
 
@@ -48,7 +43,7 @@ The [localization guide](localization.md) describes the paired embedded catalogs
 
 Before a release, run the [reference defense](../README.md#checkpoints-and-preferences) and repeat these checks in the exported player.
 
-1. Start from the cover using the keyboard alone. Open all four options categories and the guide, switch languages both ways and return. Verify focus after every transition. Try the pointer next and check the same actions.
+1. Start from the cover using the keyboard alone. Open all seven options categories and the guide, switch languages both ways and return. Verify focus after every transition. Try the pointer next and check the same actions.
 2. Save before night two with a proof selected, leave during the attack, restart and compare the restored state. Cancel a replacement, then select another file. Confirm that the settings carry over and the plates do not.
 3. Change combat speed, lose focus mid-attack, open settings and resume. Check that combat and cooldowns remain frozen throughout pause. Confirm the gate forecast changes when a heavy dies.
 4. Test both languages at 720p and 1080p with larger text, sound muted and reduced motion. Include insufficient funds, locked upgrades, read-only warnings, results, the display countdown and every plate description. Check accents, decimal separators, placeholders, wrapping and untranslated text.

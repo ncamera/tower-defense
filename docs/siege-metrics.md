@@ -33,6 +33,23 @@ Economy reduced reported video allocations by about 73% versus Fine, and GPU vie
 
 One additional process per limit. These windows lasted about ten and five seconds respectively. A lower cap reduced CPU usage per second on this test rig. The scripted replay also runs fewer ticks per second under a lower cap, so the percentage is not a prediction for a live match. Start with Balanced at 60 FPS. Try Economy for limited graphics memory and Fine for crisper silhouettes. Recheck on integrated graphics and lower-end CPUs before setting minimum requirements.
 
+## Weapon feedback comparison
+
+Measured on December 27, 2026 using Windows x64 release exports, Ryzen 9 7900X, GeForce RTX 4070, Vulkan Forward+, 1920 × 1080 window, VSync off, no cap. Baseline commit `6aaffaf` preceded the weapon feedback changes. The second build includes the additional hit records, lighting, particle drawing and articulated weapons. The baseline ran on the default monitor and the second build on a secondary display at the same resolution. Treat these as observed costs on one workstation. Background load, monitor scheduling and shader caches can affect the differences.
+
+Each value is the median of three runs per preset in rotating order, with 180 warmup frames followed by 600 samples. All 18 runs started measurement at tick 180, ended at 780, recorded 1,187 kills and peaked at 180 living enemies. Use the reproduction script with `-Screen` and a verified secondary screen index. The benchmark covers automatic fire. Use the [PC playtest](pc-options.md) to evaluate the manual Seal and the audio mix separately.
+
+| Build | Preset | Frame p50 / p95 / p99 ms | Viewport GPU p50 ms | CPU ms/frame | Video MiB | Mean draws |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Baseline | Economy | 1.602 / 2.300 / 7.828 | 0.183 | 1.901 | 68.53 | 278 |
+| New | Economy | 1.402 / 1.658 / 7.752 | 0.202 | 1.641 | 69.11 | 267 |
+| Baseline | Balanced | 1.816 / 2.815 / 8.311 | 0.408 | 2.005 | 138.86 | 306 |
+| New | Balanced | 1.975 / 2.902 / 8.434 | 0.420 | 2.135 | 139.91 | 370 |
+| Baseline | Fine | 1.698 / 2.441 / 8.007 | 0.750 | 1.979 | 251.72 | 306 |
+| New | Fine | 2.080 / 2.914 / 8.726 | 0.766 | 2.240 | 252.80 | 383 |
+
+The new Fine preset adds about 77 draw calls per frame in this sequence. All three p99 medians remain below a 60 Hz frame budget on this PC. Balanced and Fine both exceed the 8.33 ms interval of 120 Hz at p99. Measure batching of particle silhouettes and contact strokes on slower hardware before increasing the particle cap.
+
 ## Display verification
 
 The rendered replay switches from a 1280 × 720 window to 960 × 540, exercises expiry, previews native 2560 × 1440 fullscreen on the test monitor, reverts and explicitly accepts a smaller window. It checks actual window dimensions and mode and leaves the player's settings untouched. The live confirmation lasts twelve seconds. The automated test advances its deadline to avoid waiting.

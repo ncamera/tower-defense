@@ -41,6 +41,8 @@ public partial class Cinderwatch
         {
             prefs.Spanish = Array.IndexOf(OS.GetCmdlineUserArgs(),"--es") >= 0;
             Words.Expanded = Array.IndexOf(OS.GetCmdlineUserArgs(),"--pseudo") >= 0;
+            prefs.Reduced = prefs.LowFlash = Array.IndexOf(OS.GetCmdlineUserArgs(),"--quiet") >= 0;
+            prefs.CustomPointer = Array.IndexOf(OS.GetCmdlineUserArgs(),"--pen") >= 0;
             prefs.Large = prefs.Contrast = Array.IndexOf(OS.GetCmdlineUserArgs(),"--accessible") >= 0;
             if (measuring) { prefs.Quality = measureQuality; prefs.Limit = measureCap; prefs.Vsync = false; }
         }
@@ -72,8 +74,11 @@ public partial class Cinderwatch
     private void ShowPage(Page next, int focus = 0, string note = "")
     {
         if (studio == null) return;
+        if (sliderDirty && page == Page.Options && next != Page.Options) SavePreferences();
+        if (next != Page.Options || page != next) studio.EndDrag();
         page = next;
         paused = next != Page.Closed;
+        pointer.Configure(prefs,!paused && !automated);
         bool showBoard = !paused || next == Page.Pause || next is Page.Options or Page.Help && parent == Page.Pause;
         world.Visible = showBoard;
         fx.Visible = hud.Visible = next == Page.Closed;
@@ -221,6 +226,7 @@ public partial class Cinderwatch
 
     private void MenuInput(InputEvent e)
     {
+        if (e is InputEventMouseButton { Pressed:false, ButtonIndex:MouseButton.Left }) studio.EndDrag();
         if (e is InputEventMouseMotion motion)
         {
             if (studio.Hover(motion.Position)) sound.Play(Cue.Hover);
